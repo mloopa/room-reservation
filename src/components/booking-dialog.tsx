@@ -214,7 +214,12 @@ function BookingForm({
                 onChange={(event) => setEmail(event.target.value)}
               />
             </Field>
-            <Field label="Numer telefonu" id={`${formId}-phone`} error={errors.phone}>
+            <Field
+              label="Numer telefonu"
+              id={`${formId}-phone`}
+              error={errors.phone}
+              hint="Numer zobaczy tylko administrator, gdy trzeba będzie zadzwonić. W kalendarzu go nie ma."
+            >
               <Input
                 id={`${formId}-phone`}
                 className="field"
@@ -244,23 +249,28 @@ function Field({
   label,
   id,
   error,
+  hint,
   children,
 }: {
   label: string;
   id: string;
   error?: string;
+  hint?: string;
   children: ReactNode;
 }) {
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
   const control = isValidElement(children)
     ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, {
-        "aria-describedby": error ? errorId : undefined,
+        "aria-describedby": describedBy,
       })
     : children;
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor={id} className="text-sm">{label}</Label>
       {control}
+      {hint ? <p id={hintId} className="text-sm text-[var(--quiet)]">{hint}</p> : null}
       {error ? <p id={errorId} role="alert" className="text-sm text-[var(--danger)]">{error}</p> : null}
     </div>
   );

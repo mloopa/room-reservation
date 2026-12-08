@@ -4,7 +4,13 @@ import { bookingConfig } from "@/lib/booking-config";
 import { sql, withTransaction, type QueryFn } from "@/lib/db";
 import { parseAghEmail } from "@/lib/email";
 import { logError } from "@/lib/log";
-import { MailDeliveryError, sendConfirmationEmail, type ConfirmationMessage } from "@/lib/mailer";
+import {
+  MailDeliveryError,
+  sendAdminNotice,
+  sendConfirmationEmail,
+  type AdminNotice,
+  type ConfirmationMessage,
+} from "@/lib/mailer";
 import { messages } from "@/lib/messages";
 import { parsePhone } from "@/lib/phone";
 import { hashToken, isTokenShape, newToken } from "@/lib/tokens";
@@ -15,6 +21,7 @@ import {
   slotInstants,
   validateSlot,
   warsawDateTime,
+  warsawNow,
   type FieldName,
 } from "@/lib/time";
 
@@ -41,6 +48,9 @@ export type ConfirmResult =
   | { status: "conflict"; roomId?: string }
   | { status: "expired" }
   | { status: "invalid"; message: string; roomId?: string };
+
+type SavedOutcome = Extract<ConfirmResult, { status: "ok" }> & { notice: AdminNotice };
+type ConfirmOutcome = Exclude<ConfirmResult, { status: "ok" }> | SavedOutcome;
 
 type SendMail = (message: ConfirmationMessage) => Promise<void>;
 
@@ -197,12 +207,48 @@ export async function readPendingSummary(token: string): Promise<PendingView> {
   return { state: "ready", ...described };
 }
 
-export async function confirmReservation(token: string): Promise<ConfirmResult> {
+export type AdminReservation = {
+  roomName: string;
+  dateLabel: string;
+  timeLabel: string;
+  email: string;
+  phone: string;
+};
+
+export async function listAdminReservations(): Promise<AdminReservation[]> {
+  const from = warsawNow().startOf("day").toUTC().toISO();
+  if (!from) return [];
+  const rows = await sql<{
+    room_name: string;
+    starts_at: unknown;
+    ends_at: unknown;
+    email: string;
+    phone: string;
+  }>(
+    `select r.name as room_name, res.starts_at, res.ends_at, res.email, res.phone
+     from reservations res
+     join rooms r on r.id = res.room_id
+     where res.ends_at > $1
+     order by res.starts_at`,
+    [from],
+  );
+  return rows.map((row) => ({
+    ...formatWhen(asDate(row.starts_at), asDate(row.ends_at)),
+    roomName: row.room_name,
+    email: row.email,
+    phone: row.phone,
+  }));
+}
+
+export async function confirmReservation(
+  token: string,
+  options: { notify?: (notice: AdminNotice) => Promise<void> } = {},
+): Promise<ConfirmResult> {
   if (!isTokenShape(token)) return { status: "expired" };
   const tokenHash = hashToken(token);
   await cleanupExpired();
   try {
-    return await withTransaction(async (query) => {
+    const outcome: ConfirmOutcome = await withTransaction(async (query) => {
       const rows = await query<{
         id: string;
         room_id: string;
@@ -269,8 +315,36 @@ export async function confirmReservation(token: string): Promise<ConfirmResult> 
          where id = $1::uuid`,
         [pending.id],
       );
-      return { status: "ok", ...described };
+      const contact = await query<{ email: string; phone: string }>(
+        "select email, phone from reservations where id = $1::uuid",
+        [reservationId],
+      );
+      const notice: AdminNotice = {
+        roomName: described.roomName,
+        dateLabel: described.dateLabel,
+        timeLabel: described.timeLabel,
+        email: contact[0]?.email ?? "",
+        phone: contact[0]?.phone ?? "",
+      };
+      return { status: "ok" as const, ...described, notice };
     });
+    if (outcome.status === "ok") {
+      if (outcome.notice.email && outcome.notice.phone) {
+        try {
+          await (options.notify ?? sendAdminNotice)(outcome.notice);
+        } catch {
+          logError("admin notice failed");
+        }
+      }
+      return {
+        status: "ok",
+        roomId: outcome.roomId,
+        roomName: outcome.roomName,
+        dateLabel: outcome.dateLabel,
+        timeLabel: outcome.timeLabel,
+      };
+    }
+    return outcome;
   } catch (error) {
     if (isUniqueViolation(error)) return { status: "conflict" };
     logError("reservation confirm failed");

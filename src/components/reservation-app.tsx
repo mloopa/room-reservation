@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BookingDialog, type BookingSeed } from "@/components/booking-dialog";
 import { DayAgenda } from "@/components/day-agenda";
@@ -222,6 +223,9 @@ export function ReservationApp() {
             </div>
           )}
         </section>
+        <p className="pb-2 text-sm text-[var(--quiet)]">
+          <Link className="underline" href="/admin">Lista dla administratora</Link>
+        </p>
       </div>
       <BookingDialog
         open={seed !== null}

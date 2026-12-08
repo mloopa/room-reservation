@@ -10,6 +10,14 @@ export type ConfirmationMessage = {
   confirmUrl: string;
 };
 
+export type AdminNotice = {
+  roomName: string;
+  dateLabel: string;
+  timeLabel: string;
+  email: string;
+  phone: string;
+};
+
 export class MailDeliveryError extends Error {
   constructor() {
     super("mail");
@@ -45,7 +53,50 @@ export function confirmationBody(message: ConfirmationMessage): { subject: strin
   return { subject, text };
 }
 
+export function adminNoticeAddress(): string {
+  return process.env.ADMIN_NOTIFY_EMAIL?.trim() ?? "";
+}
+
+export function adminNoticeBody(notice: AdminNotice): { subject: string; text: string } {
+  const roomName = oneLine(notice.roomName);
+  const subject = `Rezerwacja sali — ${roomName}`;
+  const text = [
+    "Zapisano rezerwację sali na Wydziale Technologii Kosmicznych AGH.",
+    "",
+    `Sala: ${roomName}`,
+    `Data: ${oneLine(notice.dateLabel)}`,
+    `Godziny: ${oneLine(notice.timeLabel)}`,
+    `E-mail: ${oneLine(notice.email)}`,
+    `Telefon: ${oneLine(notice.phone)}`,
+    "",
+    "Numer telefonu nie jest widoczny w kalendarzu.",
+  ].join("\n");
+  return { subject, text };
+}
+
 export async function sendConfirmationEmail(message: ConfirmationMessage): Promise<void> {
+  const { subject, text } = confirmationBody(message);
+  try {
+    await deliver(message.to, subject, text);
+  } catch (error) {
+    if (!(error instanceof MailDeliveryError)) logError("confirmation email failed");
+    throw error instanceof MailDeliveryError ? error : new MailDeliveryError();
+  }
+}
+
+export async function sendAdminNotice(notice: AdminNotice): Promise<void> {
+  const to = adminNoticeAddress();
+  if (!to) return;
+  const { subject, text } = adminNoticeBody(notice);
+  try {
+    await deliver(to, subject, text);
+  } catch (error) {
+    if (!(error instanceof MailDeliveryError)) logError("admin notice failed");
+    throw error instanceof MailDeliveryError ? error : new MailDeliveryError();
+  }
+}
+
+async function deliver(to: string, subject: string, text: string): Promise<void> {
   const host = process.env.SMTP_HOST?.trim() ?? "";
   if (!host) {
     logError("smtp is not configured");
@@ -58,8 +109,7 @@ export async function sendConfirmationEmail(message: ConfirmationMessage): Promi
   }
   const user = process.env.SMTP_USER?.trim() ?? "";
   const pass = process.env.SMTP_PASSWORD ?? "";
-  const from = process.env.SMTP_FROM?.trim() || "rezerwacje@agh.edu.pl";
-  const { subject, text } = confirmationBody(message);
+  const from = process.env.SMTP_FROM?.trim() || "srslab@agh.edu.pl";
   try {
     const transport = nodemailer.createTransport({
       host,
@@ -67,14 +117,10 @@ export async function sendConfirmationEmail(message: ConfirmationMessage): Promi
       secure: port === 465,
       auth: user ? { user, pass } : undefined,
     });
-    await transport.sendMail({
-      from,
-      to: message.to,
-      subject,
-      text,
-    });
-  } catch {
-    logError("confirmation email failed");
+    await transport.sendMail({ from, to, subject, text });
+  } catch (error) {
+    if (error instanceof MailDeliveryError) throw error;
+    logError("email delivery failed");
     throw new MailDeliveryError();
   }
 }

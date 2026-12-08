@@ -6,12 +6,13 @@ import { bookingConfig } from "../src/lib/booking-config.ts";
 import {
   cleanupExpired,
   confirmReservation,
+  listAdminReservations,
   publicReservations,
   readPendingSummary,
   requestReservation,
 } from "../src/lib/booking.ts";
 import { sql } from "../src/lib/db.ts";
-import { MailDeliveryError, type ConfirmationMessage } from "../src/lib/mailer.ts";
+import { MailDeliveryError, type AdminNotice, type ConfirmationMessage } from "../src/lib/mailer.ts";
 import { messages } from "../src/lib/messages.ts";
 import { hashToken } from "../src/lib/tokens.ts";
 
@@ -105,9 +106,17 @@ describe("rezerwacje", { concurrency: false }, () => {
 
   test("potwierdzenie zapisuje rezerwację, a ponowne użycie tokena nie tworzy drugiej", async () => {
     const date = futureDate();
+    const notices: AdminNotice[] = [];
     const { sent } = await ask({ date, start: "10:00", end: "11:00", email: "jan@agh.edu.pl" });
     const token = tokenFrom(sent);
-    const saved = await confirmReservation(token);
+    const saved = await confirmReservation(token, { notify: async (notice) => { notices.push(notice); } });
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0]?.email, "jan@agh.edu.pl");
+    assert.equal(notices[0]?.phone, "600700800");
+    assert.equal(JSON.stringify(notices[0]).includes("/potwierdz/"), false);
+    assert.equal(JSON.stringify(saved).includes("600700800"), false);
+    const listed = await listAdminReservations();
+    assert.equal(listed.some((row) => row.phone === "600700800" && row.email === "jan@agh.edu.pl"), true);
     assert.equal(saved.status, "ok");
     if (saved.status === "ok") assert.equal(saved.roomName, "Sala 2.06");
     const again = await confirmReservation(token);
@@ -126,6 +135,18 @@ describe("rezerwacje", { concurrency: false }, () => {
     const shownEnd = DateTime.fromISO(visible[0]!.endsAt).setZone(bookingConfig.timeZone);
     assert.equal(shown.toFormat("HH:mm"), "10:00");
     assert.equal(shownEnd.toFormat("HH:mm"), "11:00");
+  });
+
+  test("nieudana informacja dla administratora nie cofa rezerwacji", async () => {
+    const { sent } = await ask({ email: "zostaje@agh.edu.pl", phone: "600700811" });
+    const saved = await confirmReservation(tokenFrom(sent), {
+      notify: async () => {
+        throw new MailDeliveryError();
+      },
+    });
+    assert.equal(saved.status, "ok");
+    assert.equal(await countReservations(), 1);
+    assert.equal(JSON.stringify(saved).includes("600700811"), false);
   });
 
   test("wygasły link nie tworzy rezerwacji i usuwa dane kontaktowe", async () => {
