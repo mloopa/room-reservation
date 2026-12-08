@@ -37,7 +37,7 @@ async function ask(input: Partial<{
   const sent: ConfirmationMessage[] = [];
   const result = await requestReservation(
     {
-      roomId: input.roomId ?? "demo-a",
+      roomId: input.roomId ?? "2-06",
       date: input.date ?? futureDate(),
       start: input.start ?? "10:00",
       end: input.end ?? "11:00",
@@ -90,7 +90,7 @@ describe("rezerwacje", { concurrency: false }, () => {
 
     const from = DateTime.fromISO(date, { zone: bookingConfig.timeZone }).startOf("day").toUTC().toISO()!;
     const to = DateTime.fromISO(date, { zone: bookingConfig.timeZone }).plus({ days: 1 }).startOf("day").toUTC().toISO()!;
-    const before = await publicReservations("demo-a", from, to);
+    const before = await publicReservations("2-06", from, to);
     assert.equal(before.length, 0);
     assert.equal(await countReservations(), 0);
 
@@ -109,14 +109,14 @@ describe("rezerwacje", { concurrency: false }, () => {
     const token = tokenFrom(sent);
     const saved = await confirmReservation(token);
     assert.equal(saved.status, "ok");
-    if (saved.status === "ok") assert.equal(saved.roomName, "Sala demonstracyjna A (przykład)");
+    if (saved.status === "ok") assert.equal(saved.roomName, "Sala 2.06");
     const again = await confirmReservation(token);
     assert.equal(again.status, "used");
     assert.equal(await countReservations(), 1);
 
     const from = DateTime.fromISO(date, { zone: bookingConfig.timeZone }).startOf("day").toUTC().toISO()!;
     const to = DateTime.fromISO(date, { zone: bookingConfig.timeZone }).plus({ days: 1 }).startOf("day").toUTC().toISO()!;
-    const visible = await publicReservations("demo-a", from, to);
+    const visible = await publicReservations("2-06", from, to);
     assert.equal(visible.length, 1);
     assert.deepEqual(Object.keys(visible[0] ?? {}).sort(), ["endsAt", "roomId", "startsAt"]);
     const blob = JSON.stringify(visible);
@@ -142,7 +142,12 @@ describe("rezerwacje", { concurrency: false }, () => {
     const date = futureDate(16);
     const first = await ask({ date, start: "10:00", end: "11:00", email: "a@agh.edu.pl" });
     const second = await ask({ date, start: "11:00", end: "12:00", email: "b@agh.edu.pl" });
-    const other = await ask({ date, roomId: "demo-b", start: "10:00", end: "11:00", email: "c@agh.edu.pl" });
+    await sql(
+      `insert into rooms (id, name, sort_order, is_demo, active)
+       values ('sala-test', 'Sala testowa', 9, true, true)
+       on conflict (id) do update set active = true`,
+    );
+    const other = await ask({ date, roomId: "sala-test", start: "10:00", end: "11:00", email: "c@agh.edu.pl" });
     assert.equal((await confirmReservation(tokenFrom(first.sent))).status, "ok");
     assert.equal((await confirmReservation(tokenFrom(second.sent))).status, "ok");
     assert.equal((await confirmReservation(tokenFrom(other.sent))).status, "ok");

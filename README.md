@@ -21,7 +21,7 @@ npm run migrate
 npm run seed
 ```
 
-Hasło PostgreSQL ustaw w powłoce jako `POSTGRES_PASSWORD` i dopisz je tylko do lokalnego `.env` (nie commituj tego pliku). `npm run seed` wstawia dwie sale demonstracyjne; przy PGlite robi to migracja `002_seed_demo_rooms.sql`.
+Hasło PostgreSQL ustaw w powłoce jako `POSTGRES_PASSWORD` i dopisz je tylko do lokalnego `.env` (nie commituj tego pliku). Migracja `003_room_2_06.sql` zostawia jedną dostępną salę: Sala 2.06. Sale demonstracyjne zostają w bazie, ale są wyłączone.
 
 ## Poczta i adres linków
 
@@ -38,7 +38,19 @@ Link w wiadomości jest jednorazowy i ważny 15 minut. Otwarcie linku pokazuje p
 
 Godziny, krok 30 minut, strefa `Europe/Warsaw` i limity wysyłki są w `src/lib/booking-config.ts`.
 
-Nowe sale dodaj migracją `insert` do tabeli `rooms`. Sale demonstracyjne mają w nazwie „(przykład)”. Aby przestały być widoczne, dodaj migrację z `update rooms set active = false where is_demo = true`. Nie usuwaj kolumn, których używa już opublikowana baza.
+Jedyna aktywna sala to Sala 2.06 (`id` `2-06`). Kolejną salę dodaj nową migracją `insert` do tabeli `rooms`. Nie usuwaj kolumn, których używa już opublikowana baza. Potwierdzenie rezerwacji idzie wyłącznie e-mailem. Numer telefonu jest zapisywany na serwerze i nie jest wysyłany jako SMS.
+
+## Wdrożenie
+
+Na serwerze produkcyjnym ustaw `DATABASE_URL` do PostgreSQL. Bez tego proces w trybie produkcyjnym nie trzyma danych między restartami. `APP_BASE_URL` musi być adresem `https://…` tej samej domeny, pod którą działa aplikacja. `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` oraz, gdy serwer poczty tego wymaga, `SMTP_USER` i `SMTP_PASSWORD` wskazują skrzynkę, z której wychodzą linki. Wartości trzymaj w środowisku procesu, nie w repozytorium.
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+`npm run build` wykonuje migracje. Aplikację wystaw za odwrotnym proxy z certyfikatem TLS.
 
 ## Testy
 
