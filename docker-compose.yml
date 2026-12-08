@@ -1,0 +1,14 @@
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: rezerwacje
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ustaw POSTGRES_PASSWORD}
+      POSTGRES_DB: rezerwacje
+    ports:
+      - "127.0.0.1:54329:5432"
