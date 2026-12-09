@@ -1,4 +1,4 @@
-import { messages } from "@/lib/messages";
+import { copy, type Locale } from "@/lib/i18n";
 
 export function parsePhone(raw: string): string | null {
   const trimmed = raw.trim();
@@ -9,6 +9,6 @@ export function parsePhone(raw: string): string | null {
   return trimmed;
 }
 
-export function phoneFieldError(raw: string): string | null {
-  return parsePhone(raw) ? null : messages.phone;
+export function phoneFieldError(raw: string, locale: Locale = "pl"): string | null {
+  return parsePhone(raw) ? null : copy(locale).phone;
 }

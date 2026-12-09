@@ -40,7 +40,7 @@ Link w wiadomości jest jednorazowy i ważny 15 minut. Otwarcie linku pokazuje p
 
 Godziny, krok 30 minut, strefa `Europe/Warsaw` i limity wysyłki są w `src/lib/booking-config.ts`.
 
-Jedyna aktywna sala to Sala 2.06 (`id` `2-06`). Kolejną salę dodaj nową migracją `insert` do tabeli `rooms`. Nie usuwaj kolumn, których używa już opublikowana baza. Potwierdzenie rezerwacji idzie e-mailem do osoby rezerwującej. Po zapisie informacja z telefonem idzie na `ADMIN_NOTIFY_EMAIL`. Kalendarz telefonu nie pokazuje. Lista pod `/admin` jest widoczna po haśle `ADMIN_PASSWORD`. Aplikacja nie wysyła SMS.
+Jedyna aktywna sala to Sala 2.06 (`id` `2-06`). Kolejną salę dodaj nową migracją `insert` do tabeli `rooms`. Nie usuwaj kolumn, których używa już opublikowana baza. Potwierdzenie rezerwacji idzie e-mailem do osoby rezerwującej. Po zapisie informacja z telefonem idzie na `ADMIN_NOTIFY_EMAIL`. Kalendarz pokazuje imię, nazwisko i krótki opis. Telefonu i adresu e-mail nie pokazuje. Angielska wersja jest pod `/en`. Lista pod `/admin` jest widoczna po haśle `ADMIN_PASSWORD`. Aplikacja nie wysyła SMS.
 
 ## Wdrożenie na Mikrusie 2.1
 

@@ -1,21 +1,21 @@
 import { DateTime } from "luxon";
 import { bookingConfig } from "@/lib/booking-config";
-import { messages } from "@/lib/messages";
+import { copy, type Locale } from "@/lib/i18n";
 
 const ZONE = bookingConfig.timeZone;
 
-const WEEKDAYS_SHORT = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"] as const;
-const WEEKDAYS_LONG = [
-  "poniedziałek",
-  "wtorek",
-  "środa",
-  "czwartek",
-  "piątek",
-  "sobota",
-  "niedziela",
-] as const;
+const WEEKDAYS = {
+  pl: {
+    short: ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"],
+    long: ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"],
+  },
+  en: {
+    short: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    long: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  },
+} as const;
 
-export type FieldName = "roomId" | "date" | "start" | "end" | "email" | "phone" | "form";
+export type FieldName = "roomId" | "date" | "start" | "end" | "displayName" | "purpose" | "email" | "phone" | "form";
 
 export type SlotError = { ok: false; field: FieldName; message: string };
 export type SlotOk = { ok: true; start: DateTime; end: DateTime };
@@ -27,8 +27,10 @@ export function formatMinutes(total: number): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
-export function hoursMessage(): string {
-  return `Termin musi mieścić się w godzinach ${formatMinutes(bookingConfig.dayStartMinutes)}–${formatMinutes(bookingConfig.dayEndMinutes)}.`;
+export function hoursMessage(locale: Locale = "pl"): string {
+  return copy(locale).hours
+    .replace("{start}", formatMinutes(bookingConfig.dayStartMinutes))
+    .replace("{end}", formatMinutes(bookingConfig.dayEndMinutes));
 }
 
 export function warsawNow(): DateTime {
@@ -50,8 +52,8 @@ export function addDaysIso(isoDate: string, days: number): string {
   return day.plus({ days }).toISODate()!;
 }
 
-export function weekRangeLabel(monday: string): string {
-  const start = DateTime.fromISO(monday, { zone: ZONE }).setLocale("pl");
+export function weekRangeLabel(monday: string, locale: Locale = "pl"): string {
+  const start = DateTime.fromISO(monday, { zone: ZONE }).setLocale(locale);
   const end = start.plus({ days: 6 });
   if (start.month === end.month && start.year === end.year) {
     return `${start.toFormat("d")}–${end.toFormat("d MMMM yyyy")}`;
@@ -70,15 +72,16 @@ export type WeekDay = {
   isToday: boolean;
 };
 
-export function weekDays(monday: string, today: string): WeekDay[] {
+export function weekDays(monday: string, today: string, locale: Locale = "pl"): WeekDay[] {
+  const names = WEEKDAYS[locale];
   const start = DateTime.fromISO(monday, { zone: ZONE });
   return Array.from({ length: 7 }, (_, index) => {
     const day = start.plus({ days: index });
     const iso = day.toISODate()!;
     return {
       iso,
-      short: WEEKDAYS_SHORT[index] ?? "",
-      long: WEEKDAYS_LONG[index] ?? "",
+      short: names.short[index] ?? "",
+      long: names.long[index] ?? "",
       num: day.toFormat("d"),
       isToday: iso === today,
     };
@@ -118,39 +121,46 @@ function parseClock(value: string): number | null {
   return hours * 60 + minutes;
 }
 
-export function validateSlot(date: string, startValue: string, endValue: string, now = warsawNow()): SlotResult {
+export function validateSlot(
+  date: string,
+  startValue: string,
+  endValue: string,
+  now = warsawNow(),
+  locale: Locale = "pl",
+): SlotResult {
+  const text = copy(locale);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return { ok: false, field: "date", message: messages.date };
+    return { ok: false, field: "date", message: text.date };
   }
   const day = DateTime.fromISO(date, { zone: ZONE });
   if (!day.isValid || day.toISODate() !== date) {
-    return { ok: false, field: "date", message: messages.date };
+    return { ok: false, field: "date", message: text.date };
   }
   const startMinutes = parseClock(startValue);
   const endMinutes = parseClock(endValue);
-  if (startMinutes === null) return { ok: false, field: "start", message: messages.time };
-  if (endMinutes === null) return { ok: false, field: "end", message: messages.time };
+  if (startMinutes === null) return { ok: false, field: "start", message: text.time };
+  if (endMinutes === null) return { ok: false, field: "end", message: text.time };
   if (endMinutes <= startMinutes) {
-    return { ok: false, field: "end", message: messages.order };
+    return { ok: false, field: "end", message: text.order };
   }
   const aligned =
     startMinutes % bookingConfig.slotMinutes === 0 &&
     endMinutes % bookingConfig.slotMinutes === 0;
-  if (!aligned) return { ok: false, field: "start", message: messages.step };
+  if (!aligned) return { ok: false, field: "start", message: text.step };
   const inside =
     startMinutes >= bookingConfig.dayStartMinutes &&
     startMinutes < bookingConfig.dayEndMinutes &&
     endMinutes > bookingConfig.dayStartMinutes &&
     endMinutes <= bookingConfig.dayEndMinutes;
-  if (!inside) return { ok: false, field: "start", message: hoursMessage() };
+  if (!inside) return { ok: false, field: "start", message: hoursMessage(locale) };
 
   const start = day.startOf("day").plus({ minutes: startMinutes });
   const end = day.startOf("day").plus({ minutes: endMinutes });
   if (!start.isValid || !end.isValid || start.toISODate() !== date || end.toISODate() !== date) {
-    return { ok: false, field: "date", message: messages.date };
+    return { ok: false, field: "date", message: text.date };
   }
   if (start <= now.setZone(ZONE)) {
-    return { ok: false, field: "start", message: messages.past };
+    return { ok: false, field: "start", message: text.past };
   }
   return { ok: true, start, end };
 }
@@ -184,8 +194,8 @@ export function warsawDateTime(value: Date): DateTime {
   return DateTime.fromJSDate(value).setZone(ZONE);
 }
 
-export function formatWhen(start: Date, end: Date): { dateLabel: string; timeLabel: string } {
-  const from = warsawDateTime(start).setLocale("pl");
+export function formatWhen(start: Date, end: Date, locale: Locale = "pl"): { dateLabel: string; timeLabel: string } {
+  const from = warsawDateTime(start).setLocale(locale);
   const to = warsawDateTime(end);
   return {
     dateLabel: from.toFormat("cccc, d MMMM yyyy"),
@@ -193,12 +203,13 @@ export function formatWhen(start: Date, end: Date): { dateLabel: string; timeLab
   };
 }
 
-export function revalidateInterval(start: Date, end: Date, now = warsawNow()): SlotError | null {
+export function revalidateInterval(start: Date, end: Date, now = warsawNow(), locale: Locale = "pl"): SlotError | null {
+  const text = copy(locale);
   const from = warsawDateTime(start);
   const to = warsawDateTime(end);
-  if (!from.isValid || !to.isValid) return { ok: false, field: "date", message: messages.date };
-  if (to <= from) return { ok: false, field: "end", message: messages.order };
-  if (from.toISODate() !== to.toISODate()) return { ok: false, field: "start", message: hoursMessage() };
-  const result = validateSlot(from.toISODate()!, from.toFormat("HH:mm"), to.toFormat("HH:mm"), now);
+  if (!from.isValid || !to.isValid) return { ok: false, field: "date", message: text.date };
+  if (to <= from) return { ok: false, field: "end", message: text.order };
+  if (from.toISODate() !== to.toISODate()) return { ok: false, field: "start", message: hoursMessage(locale) };
+  const result = validateSlot(from.toISODate()!, from.toFormat("HH:mm"), to.toFormat("HH:mm"), now, locale);
   return result.ok ? null : result;
 }

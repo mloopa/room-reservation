@@ -1,24 +1,27 @@
 import { bookingConfig } from "@/lib/booking-config";
-import { messages } from "@/lib/messages";
+import { copy, type Locale } from "@/lib/i18n";
 import { dayBlocks } from "@/lib/schedule";
 import { formatMinutes, weekDays, type WeekDay } from "@/lib/time";
 
-type Reservation = { startsAt: string; endsAt: string };
+type Reservation = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
 
 const SLOT_PX = 40;
 
 export function WeekCalendar({
+  locale = "pl",
   monday,
   today,
   reservations,
   onPick,
 }: {
+  locale?: Locale;
   monday: string;
   today: string;
   reservations: Reservation[];
   onPick: (date: string, start: string, end: string) => void;
 }) {
-  const days = weekDays(monday, today);
+  const text = copy(locale);
+  const days = weekDays(monday, today, locale);
   const minutes = bookingConfig.dayEndMinutes - bookingConfig.dayStartMinutes;
   const height = (minutes / bookingConfig.slotMinutes) * SLOT_PX;
   const hours = hourMarks();
@@ -26,7 +29,7 @@ export function WeekCalendar({
   return (
     <div className="hidden md:block">
       <div className="overflow-x-auto">
-        <div className="min-w-[760px]" role="grid" aria-label="Tydzień">
+        <div className="min-w-[760px]" role="grid" aria-label={text.week}>
           <div className="grid grid-cols-[4.75rem_repeat(7,minmax(0,1fr))] border-b border-[var(--line)]">
             <div />
             {days.map((day) => (
@@ -38,11 +41,11 @@ export function WeekCalendar({
               >
                 <div className="text-sm text-[var(--quiet)]">{day.short}</div>
                 <div className="text-base font-semibold">{day.num}</div>
-                {day.isToday ? <div className="text-sm text-[var(--navy)]">dziś</div> : null}
+                {day.isToday ? <div className="text-sm text-[var(--navy)]">{text.todayMark}</div> : null}
               </div>
             ))}
           </div>
-          <OutsideRow days={days} label={`przed ${formatMinutes(bookingConfig.dayStartMinutes)}`} />
+          <OutsideRow days={days} label={`${text.before.toLowerCase()} ${formatMinutes(bookingConfig.dayStartMinutes)}`} outside={text.outsideHours} />
           <div className="grid grid-cols-[4.75rem_repeat(7,minmax(0,1fr))]">
             <div className="relative" style={{ height }}>
               {hours.map((hour) => (
@@ -60,25 +63,26 @@ export function WeekCalendar({
                 key={day.iso}
                 day={day}
                 height={height}
+                locale={locale}
                 reservations={reservations}
                 onPick={onPick}
               />
             ))}
           </div>
-          <OutsideRow days={days} label={`po ${formatMinutes(bookingConfig.dayEndMinutes)}`} />
+          <OutsideRow days={days} label={`${text.after.toLowerCase()} ${formatMinutes(bookingConfig.dayEndMinutes)}`} outside={text.outsideHours} />
         </div>
       </div>
     </div>
   );
 }
 
-function OutsideRow({ days, label }: { days: WeekDay[]; label: string }) {
+function OutsideRow({ days, label, outside }: { days: WeekDay[]; label: string; outside: string }) {
   return (
     <div className="grid grid-cols-[4.75rem_repeat(7,minmax(0,1fr))]">
       <div className="px-1 py-2 text-right text-sm text-[var(--quiet)]">{label}</div>
       {days.map((day) => (
         <div key={day.iso} className="outside-cell border-l border-[var(--line)] px-1 py-2 text-sm">
-          {messages.outsideHours}
+          {outside}
         </div>
       ))}
     </div>
@@ -86,16 +90,19 @@ function OutsideRow({ days, label }: { days: WeekDay[]; label: string }) {
 }
 
 function DayColumn({
+  locale,
   day,
   height,
   reservations,
   onPick,
 }: {
+  locale: Locale;
   day: WeekDay;
   height: number;
   reservations: Reservation[];
   onPick: (date: string, start: string, end: string) => void;
 }) {
+  const text = copy(locale);
   const blocks = dayBlocks(day.iso, reservations);
   return (
     <div
@@ -108,14 +115,21 @@ function DayColumn({
         const blockHeight = ((block.endMinutes - block.startMinutes) / bookingConfig.slotMinutes) * SLOT_PX;
         const range = `${block.startLabel}–${block.endLabel}`;
         if (block.kind === "busy") {
+          const who = block.displayName || text.busy;
           return (
             <div
               key={`${block.startLabel}-busy`}
+              role="group"
+              aria-label={[who, block.purpose, `${day.long} ${day.num}`, range].filter(Boolean).join(", ")}
+              title={[who, block.purpose, range].filter(Boolean).join(" · ")}
               className="occupied-block absolute inset-x-1 z-[1] flex flex-col justify-center overflow-hidden px-1"
               style={{ top, height: Math.max(blockHeight - 2, 20) }}
             >
-              <span className="text-sm font-medium">Zajęta</span>
-              {blockHeight >= 56 ? <span className="text-sm">{range}</span> : null}
+              <span className="truncate text-sm font-medium leading-tight">{who}</span>
+              {block.purpose && blockHeight >= 56 ? (
+                <span className="truncate text-sm leading-tight">{block.purpose}</span>
+              ) : null}
+              {blockHeight >= 76 ? <span className="truncate text-sm leading-tight">{range}</span> : null}
             </div>
           );
         }
@@ -125,10 +139,10 @@ function DayColumn({
             type="button"
             className="free-slot absolute inset-x-0 z-[1] text-sm"
             style={{ top, height: blockHeight }}
-            aria-label={`Wolna, ${day.long} ${day.num}, ${range}`}
+            aria-label={`${text.free}, ${day.long} ${day.num}, ${range}`}
             onClick={() => onPick(day.iso, block.startLabel, block.endLabel)}
           >
-            Wolna
+            {text.free}
           </button>
         );
       })}

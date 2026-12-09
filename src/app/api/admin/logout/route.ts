@@ -5,9 +5,16 @@ import { rejectCrossSite, secureCookie } from "@/lib/http";
 export async function POST(request: Request) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
+  let home = "/admin";
+  try {
+    const form = await request.formData();
+    if (String(form.get("locale") ?? "") === "en") home = "/en/admin";
+  } catch {
+    home = "/admin";
+  }
   const response = new NextResponse(null, {
     status: 303,
-    headers: { Location: "/admin", "Cache-Control": "no-store" },
+    headers: { Location: home, "Cache-Control": "no-store" },
   });
   response.cookies.set(adminCookieName, "", {
     httpOnly: true,

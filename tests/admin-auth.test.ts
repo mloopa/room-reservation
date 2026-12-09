@@ -20,10 +20,14 @@ test("informacja dla srslab zawiera telefon i nie zawiera linku", () => {
     roomName: "Sala 2.06",
     dateLabel: "poniedziałek, 21 grudnia 2026",
     timeLabel: "10:00–11:00",
+    displayName: "Anna Nowak",
+    purpose: "zajęcia",
     email: "osoba@agh.edu.pl",
     phone: "600700800",
   });
   assert.match(subject, /Sala 2\.06/);
+  assert.match(text, /Anna Nowak/);
+  assert.match(text, /zajęcia/);
   assert.match(text, /600700800/);
   assert.match(text, /osoba@agh\.edu\.pl/);
   assert.equal(text.includes("/potwierdz/"), false);

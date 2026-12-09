@@ -1,11 +1,12 @@
 import { bookingConfig } from "@/lib/booking-config";
-import { messages } from "@/lib/messages";
+import { copy, type Locale } from "@/lib/i18n";
 import { dayBlocks } from "@/lib/schedule";
 import { formatMinutes, weekDays } from "@/lib/time";
 
-type Reservation = { startsAt: string; endsAt: string };
+type Reservation = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
 
 export function DayAgenda({
+  locale = "pl",
   monday,
   today,
   selectedDate,
@@ -13,6 +14,7 @@ export function DayAgenda({
   onSelectDate,
   onPick,
 }: {
+  locale?: Locale;
   monday: string;
   today: string;
   selectedDate: string;
@@ -20,13 +22,14 @@ export function DayAgenda({
   onSelectDate: (iso: string) => void;
   onPick: (date: string, start: string, end: string) => void;
 }) {
-  const days = weekDays(monday, today);
+  const text = copy(locale);
+  const days = weekDays(monday, today, locale);
   const selected = days.find((day) => day.iso === selectedDate) ?? days[0];
   const blocks = selected ? dayBlocks(selected.iso, reservations) : [];
 
   return (
     <div className="md:hidden">
-      <div className="day-strip sticky top-0 z-20 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-white px-4 py-2" role="tablist" aria-label="Dni tygodnia">
+      <div className="day-strip sticky top-0 z-20 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-white px-4 py-2" role="tablist" aria-label={text.weekdays}>
         {days.map((day) => {
           const selectedDay = day.iso === selected?.iso;
           return (
@@ -40,7 +43,7 @@ export function DayAgenda({
             >
               <span className="text-sm">{day.short}</span>
               <span className="text-base font-semibold">{day.num}</span>
-              {day.isToday ? <span className="text-sm text-[var(--navy)]">dziś</span> : null}
+              {day.isToday ? <span className="text-sm text-[var(--navy)]">{text.todayMark}</span> : null}
             </button>
           );
         })}
@@ -50,15 +53,19 @@ export function DayAgenda({
           <h2 className="mb-2 text-base font-semibold capitalize">{selected.long}</h2>
           <ul className="flex flex-col gap-2">
             <li className="outside-cell rounded-md px-3 py-3 text-sm">
-              Przed {formatMinutes(bookingConfig.dayStartMinutes)} · {messages.outsideHours}
+              {text.before} {formatMinutes(bookingConfig.dayStartMinutes)} · {text.outsideHours}
             </li>
             {blocks.map((block) => {
               const range = `${block.startLabel}–${block.endLabel}`;
               if (block.kind === "busy") {
+                const who = block.displayName || text.busy;
                 return (
-                  <li key={`${block.startLabel}-busy`} className="occupied-block flex items-center justify-between rounded-md px-3 py-3">
-                    <span className="text-base">{range}</span>
-                    <span className="text-sm font-medium">Zajęta</span>
+                  <li key={`${block.startLabel}-busy`} className="occupied-block flex flex-col gap-0.5 rounded-md px-3 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-base font-medium">{who}</span>
+                      <span className="shrink-0 text-sm">{range}</span>
+                    </div>
+                    {block.purpose ? <span className="text-sm">{block.purpose}</span> : null}
                   </li>
                 );
               }
@@ -70,13 +77,13 @@ export function DayAgenda({
                     onClick={() => onPick(selected.iso, block.startLabel, block.endLabel)}
                   >
                     <span className="text-base">{range}</span>
-                    <span className="text-sm font-medium">Wolna</span>
+                    <span className="text-sm font-medium">{text.free}</span>
                   </button>
                 </li>
               );
             })}
             <li className="outside-cell rounded-md px-3 py-3 text-sm">
-              Po {formatMinutes(bookingConfig.dayEndMinutes)} · {messages.outsideHours}
+              {text.after} {formatMinutes(bookingConfig.dayEndMinutes)} · {text.outsideHours}
             </li>
           </ul>
         </div>

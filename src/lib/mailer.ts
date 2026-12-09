@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { bookingConfig } from "@/lib/booking-config";
+import type { Locale } from "@/lib/i18n";
 import { logError } from "@/lib/log";
 
 export type ConfirmationMessage = {
@@ -7,6 +8,9 @@ export type ConfirmationMessage = {
   roomName: string;
   dateLabel: string;
   timeLabel: string;
+  displayName: string;
+  purpose: string;
+  locale: Locale;
   confirmUrl: string;
 };
 
@@ -14,6 +18,8 @@ export type AdminNotice = {
   roomName: string;
   dateLabel: string;
   timeLabel: string;
+  displayName: string;
+  purpose: string;
   email: string;
   phone: string;
 };
@@ -33,6 +39,30 @@ export function confirmationBody(message: ConfirmationMessage): { subject: strin
   const roomName = oneLine(message.roomName);
   const dateLabel = oneLine(message.dateLabel);
   const timeLabel = oneLine(message.timeLabel);
+  const displayName = oneLine(message.displayName);
+  const purpose = oneLine(message.purpose);
+  if (message.locale === "en") {
+    const subject = `Confirm the room booking — ${roomName}`;
+    const text = [
+      "Hello,",
+      "",
+      "Room booking request at the Faculty of Space Technologies, AGH:",
+      "",
+      `Room: ${roomName}`,
+      `Date: ${dateLabel}`,
+      `Time: ${timeLabel}`,
+      `Name: ${displayName}`,
+      `Description: ${purpose}`,
+      "",
+      `Confirm the booking (one-time link, valid for ${bookingConfig.tokenTtlMinutes} minutes):`,
+      message.confirmUrl,
+      "",
+      "Opening the link does not save the booking. On the page, press “Confirm booking”.",
+      "",
+      "If you did not ask for this, ignore this message.",
+    ].join("\n");
+    return { subject, text };
+  }
   const subject = `Potwierdź rezerwację sali — ${roomName}`;
   const text = [
     "Dzień dobry,",
@@ -42,6 +72,8 @@ export function confirmationBody(message: ConfirmationMessage): { subject: strin
     `Sala: ${roomName}`,
     `Data: ${dateLabel}`,
     `Godziny: ${timeLabel}`,
+    `Rezerwuje: ${displayName}`,
+    `Opis: ${purpose}`,
     "",
     `Potwierdź rezerwację (link jednorazowy, ważny ${bookingConfig.tokenTtlMinutes} minut):`,
     message.confirmUrl,
@@ -66,10 +98,12 @@ export function adminNoticeBody(notice: AdminNotice): { subject: string; text: s
     `Sala: ${roomName}`,
     `Data: ${oneLine(notice.dateLabel)}`,
     `Godziny: ${oneLine(notice.timeLabel)}`,
+    `Rezerwuje: ${oneLine(notice.displayName)}`,
+    `Opis: ${oneLine(notice.purpose)}`,
     `E-mail: ${oneLine(notice.email)}`,
     `Telefon: ${oneLine(notice.phone)}`,
     "",
-    "Numer telefonu nie jest widoczny w kalendarzu.",
+    "W kalendarzu widać imię, nazwisko i opis. Telefonu i adresu e-mail nie widać.",
   ].join("\n");
   return { subject, text };
 }

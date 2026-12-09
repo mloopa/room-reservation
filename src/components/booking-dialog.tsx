@@ -6,9 +6,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { emailFieldError } from "@/lib/email";
-import { messages } from "@/lib/messages";
+import { copy, type Locale } from "@/lib/i18n";
+import { displayNameFieldError, purposeFieldError } from "@/lib/label";
 import { phoneFieldError } from "@/lib/phone";
-import { endOptions, startOptions, validateSlot, warsawTodayIso } from "@/lib/time";
+import { endOptions, startOptions, validateSlot, warsawNow, warsawTodayIso } from "@/lib/time";
 
 export type BookingSeed = {
   roomId: string;
@@ -18,15 +19,17 @@ export type BookingSeed = {
 };
 
 type Room = { id: string; name: string };
-type FieldKey = "roomId" | "date" | "start" | "end" | "email" | "phone";
+type FieldKey = "roomId" | "date" | "start" | "end" | "displayName" | "purpose" | "email" | "phone";
 
 export function BookingDialog({
+  locale = "pl",
   open,
   session,
   seed,
   rooms,
   onClose,
 }: {
+  locale?: Locale;
   open: boolean;
   session: number;
   seed: BookingSeed | null;
@@ -40,9 +43,9 @@ export function BookingDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent className="booking-dialog sm:max-w-md">
+      <DialogContent className="booking-dialog sm:max-w-md" closeLabel={copy(locale).close}>
         {open && seed ? (
-          <BookingForm key={session} seed={seed} rooms={rooms} onClose={onClose} />
+          <BookingForm key={session} locale={locale} seed={seed} rooms={rooms} onClose={onClose} />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -50,19 +53,24 @@ export function BookingDialog({
 }
 
 function BookingForm({
+  locale,
   seed,
   rooms,
   onClose,
 }: {
+  locale: Locale;
   seed: BookingSeed;
   rooms: Room[];
   onClose: () => void;
 }) {
+  const text = copy(locale);
   const formId = useId();
   const [roomId, setRoomId] = useState(seed.roomId);
   const [date, setDate] = useState(seed.date);
   const [start, setStart] = useState(seed.start);
   const [end, setEnd] = useState(seed.end);
+  const [displayName, setDisplayName] = useState("");
+  const [purpose, setPurpose] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
@@ -76,23 +84,27 @@ function BookingForm({
     event.preventDefault();
     if (sending) return;
     const next: Partial<Record<FieldKey, string>> = {};
-    if (!roomId) next.roomId = messages.room;
-    if (!date) next.date = messages.date;
-    if (!start) next.start = messages.time;
-    if (!end) next.end = messages.time;
-    const emailError = emailFieldError(email);
+    if (!roomId) next.roomId = text.room;
+    if (!date) next.date = text.date;
+    if (!start) next.start = text.time;
+    if (!end) next.end = text.time;
+    const nameError = displayNameFieldError(displayName, locale);
+    if (nameError) next.displayName = nameError;
+    const purposeError = purposeFieldError(purpose, locale);
+    if (purposeError) next.purpose = purposeError;
+    const emailError = emailFieldError(email, locale);
     if (emailError) next.email = emailError;
-    const phoneError = phoneFieldError(phone);
+    const phoneError = phoneFieldError(phone, locale);
     if (phoneError) next.phone = phoneError;
     if (date && start && end && !next.start && !next.end) {
-      const slot = validateSlot(date, start, end);
+      const slot = validateSlot(date, start, end, warsawNow(), locale);
       if (!slot.ok && slot.field !== "email" && slot.field !== "phone" && slot.field !== "form") {
         next[slot.field] = slot.message;
       }
     }
     setErrors(next);
     setFormError("");
-    const firstInvalid = (["roomId", "date", "start", "end", "email", "phone"] as const).find((key) => next[key]);
+    const firstInvalid = (["roomId", "date", "start", "end", "displayName", "purpose", "email", "phone"] as const).find((key) => next[key]);
     if (firstInvalid) {
       document.getElementById(fieldId(formId, firstInvalid))?.focus();
       return;
@@ -103,7 +115,7 @@ function BookingForm({
       const response = await fetch("/api/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId, date, start, end, email, phone }),
+        body: JSON.stringify({ roomId, date, start, end, displayName, purpose, email, phone, locale }),
       });
       const body = (await response.json()) as { ok?: boolean; field?: FieldKey; message?: string };
       if (!response.ok || !body.ok) {
@@ -111,13 +123,13 @@ function BookingForm({
           setErrors({ [body.field]: body.message });
           document.getElementById(fieldId(formId, body.field))?.focus();
         } else {
-          setFormError(body.message || messages.sendFailed);
+          setFormError(body.message || text.sendFailed);
         }
         return;
       }
       setDone(true);
     } catch {
-      setFormError(messages.sendFailed);
+      setFormError(text.sendFailed);
     } finally {
       setSending(false);
     }
@@ -126,20 +138,20 @@ function BookingForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-xl">Rezerwacja sali</DialogTitle>
+        <DialogTitle className="text-xl">{text.dialogTitle}</DialogTitle>
         <DialogDescription className="text-sm text-[var(--quiet)]">
-          Link z poczty AGH jest ważny 15 minut. Samo otwarcie linku nie zapisuje rezerwacji.
+          {text.dialogHint}
         </DialogDescription>
       </DialogHeader>
       {done ? (
           <div className="flex flex-col gap-4">
-            <p role="status" className="text-base">{messages.checkMail}</p>
-            <Button type="button" className="h-11 text-base" onClick={onClose}>Zamknij</Button>
+            <p role="status" className="text-base">{text.checkMail}</p>
+            <Button type="button" className="h-11 text-base" onClick={onClose}>{text.close}</Button>
           </div>
         ) : (
           <form id={formId} className="flex flex-col gap-3" noValidate onSubmit={onSubmit}>
             {formError ? <p role="alert" className="text-sm text-[var(--danger)]">{formError}</p> : null}
-            <Field label="Sala" id={`${formId}-room`} error={errors.roomId}>
+            <Field label={text.roomLabel} id={`${formId}-room`} error={errors.roomId}>
               <select
                 id={`${formId}-room`}
                 className="field"
@@ -147,13 +159,13 @@ function BookingForm({
                 aria-invalid={Boolean(errors.roomId)}
                 onChange={(event) => setRoomId(event.target.value)}
               >
-                <option value="">Wybierz</option>
+                <option value="">{text.choose}</option>
                 {rooms.map((room) => (
                   <option key={room.id} value={room.id}>{room.name}</option>
                 ))}
               </select>
             </Field>
-            <Field label="Data" id={`${formId}-date`} error={errors.date}>
+            <Field label={text.dateLabel} id={`${formId}-date`} error={errors.date}>
               <Input
                 id={`${formId}-date`}
                 className="field"
@@ -165,7 +177,7 @@ function BookingForm({
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Godzina od" id={`${formId}-start`} error={errors.start}>
+              <Field label={text.from} id={`${formId}-start`} error={errors.start}>
                 <select
                   id={`${formId}-start`}
                   className="field"
@@ -178,13 +190,13 @@ function BookingForm({
                     if (end && value && end <= value) setEnd("");
                   }}
                 >
-                  <option value="">Wybierz</option>
+                  <option value="">{text.choose}</option>
                   {startOptions().map((value) => (
                     <option key={value} value={value}>{value}</option>
                   ))}
                 </select>
               </Field>
-              <Field label="Godzina do" id={`${formId}-end`} error={errors.end}>
+              <Field label={text.to} id={`${formId}-end`} error={errors.end}>
                 <select
                   id={`${formId}-end`}
                   className="field"
@@ -192,14 +204,45 @@ function BookingForm({
                   aria-invalid={Boolean(errors.end)}
                   onChange={(event) => setEnd(event.target.value)}
                 >
-                  <option value="">Wybierz</option>
+                  <option value="">{text.choose}</option>
                   {ends.map((value) => (
                     <option key={value} value={value}>{value}</option>
                   ))}
                 </select>
               </Field>
             </div>
-            <Field label="E-mail AGH" id={`${formId}-email`} error={errors.email}>
+            <Field
+              label={text.nameLabel}
+              id={`${formId}-displayName`}
+              error={errors.displayName}
+              hint={text.nameHint}
+            >
+              <Input
+                id={`${formId}-displayName`}
+                className="field"
+                autoComplete="name"
+                maxLength={80}
+                value={displayName}
+                aria-invalid={Boolean(errors.displayName)}
+                onChange={(event) => setDisplayName(event.target.value)}
+              />
+            </Field>
+            <Field
+              label={text.purposeLabel}
+              id={`${formId}-purpose`}
+              error={errors.purpose}
+              hint={text.purposeHint}
+            >
+              <Input
+                id={`${formId}-purpose`}
+                className="field"
+                maxLength={80}
+                value={purpose}
+                aria-invalid={Boolean(errors.purpose)}
+                onChange={(event) => setPurpose(event.target.value)}
+              />
+            </Field>
+            <Field label={text.emailLabel} id={`${formId}-email`} error={errors.email}>
               <Input
                 id={`${formId}-email`}
                 className="field"
@@ -215,10 +258,10 @@ function BookingForm({
               />
             </Field>
             <Field
-              label="Numer telefonu"
+              label={text.phoneLabel}
               id={`${formId}-phone`}
               error={errors.phone}
-              hint="Numer zobaczy tylko administrator, gdy trzeba będzie zadzwonić. W kalendarzu go nie ma."
+              hint={text.phoneHint}
             >
               <Input
                 id={`${formId}-phone`}
@@ -232,7 +275,7 @@ function BookingForm({
               />
             </Field>
             <Button type="submit" className="mt-1 h-11 text-base" disabled={sending}>
-              {sending ? "Wysyłanie…" : "Wyślij link potwierdzający"}
+              {sending ? text.sending : text.sendLink}
             </Button>
           </form>
       )}

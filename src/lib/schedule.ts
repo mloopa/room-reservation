@@ -2,15 +2,20 @@ import { DateTime } from "luxon";
 import { bookingConfig } from "@/lib/booking-config";
 import { formatMinutes } from "@/lib/time";
 
-export type CalendarBlock = {
-  kind: "free" | "busy";
+type BlockTime = {
   startLabel: string;
   endLabel: string;
   startMinutes: number;
   endMinutes: number;
 };
 
-type Span = { startsAt: string; endsAt: string };
+export type CalendarBlock =
+  | (BlockTime & { kind: "free" })
+  | (BlockTime & { kind: "busy"; displayName: string; purpose: string });
+
+type Span = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
+
+type BusySpan = { startMinutes: number; endMinutes: number; displayName: string; purpose: string };
 
 export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
   const zone = bookingConfig.timeZone;
@@ -25,18 +30,21 @@ export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
       );
       const endMinutes = Math.min(bookingConfig.dayEndMinutes, end.hour * 60 + end.minute);
       if (endMinutes <= startMinutes) return null;
-      return { startMinutes, endMinutes };
+      return {
+        startMinutes,
+        endMinutes,
+        displayName: reservation.displayName?.trim() ?? "",
+        purpose: reservation.purpose?.trim() ?? "",
+      };
     })
-    .filter((item): item is { startMinutes: number; endMinutes: number } => item !== null)
+    .filter((item): item is BusySpan => item !== null)
     .sort((a, b) => a.startMinutes - b.startMinutes);
 
-  const merged: { startMinutes: number; endMinutes: number }[] = [];
+  const merged: BusySpan[] = [];
   for (const item of busy) {
     const last = merged[merged.length - 1];
     if (last && item.startMinutes < last.endMinutes) {
       last.endMinutes = Math.max(last.endMinutes, item.endMinutes);
-    } else if (last && item.startMinutes === last.endMinutes) {
-      merged.push(item);
     } else {
       merged.push({ ...item });
     }
@@ -55,7 +63,7 @@ export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
   for (const item of merged) {
     pushFreeUntil(item.startMinutes);
     if (item.endMinutes > cursor) {
-      blocks.push(block("busy", cursor, item.endMinutes));
+      blocks.push(block("busy", cursor, item.endMinutes, item.displayName, item.purpose));
       cursor = item.endMinutes;
     }
   }
@@ -63,12 +71,19 @@ export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
   return blocks;
 }
 
-function block(kind: "free" | "busy", startMinutes: number, endMinutes: number): CalendarBlock {
-  return {
-    kind,
+function block(
+  kind: "free" | "busy",
+  startMinutes: number,
+  endMinutes: number,
+  displayName = "",
+  purpose = "",
+): CalendarBlock {
+  const time = {
     startMinutes,
     endMinutes,
     startLabel: formatMinutes(startMinutes),
     endLabel: formatMinutes(endMinutes),
   };
+  if (kind === "busy") return { kind, ...time, displayName, purpose };
+  return { kind, ...time };
 }

@@ -32,6 +32,9 @@ async function ask(input: Partial<{
   end: string;
   email: string;
   phone: string;
+  displayName: string;
+  purpose: string;
+  locale: "pl" | "en";
   ip: string;
   fail: boolean;
 }> = {}) {
@@ -44,9 +47,12 @@ async function ask(input: Partial<{
       end: input.end ?? "11:00",
       email: input.email ?? "osoba@agh.edu.pl",
       phone: input.phone ?? "600700800",
+      displayName: input.displayName ?? "Anna Nowak",
+      purpose: input.purpose ?? "zajęcia",
     },
     {
       ip: input.ip ?? "203.0.113.10",
+      locale: input.locale,
       sendMail: async (message) => {
         sent.push(message);
         if (input.fail) throw new MailDeliveryError();
@@ -65,6 +71,16 @@ describe("rezerwacje", { concurrency: false }, () => {
     await sql("delete from reservations");
     await sql("delete from pending_reservations");
     await sql("delete from email_send_log");
+  });
+
+  test("angielskie zgłoszenie wraca po angielsku i link prowadzi do /en", async () => {
+    const rejected = await ask({ email: "osoba@gmail.com", locale: "en" });
+    assert.equal(rejected.result.ok, false);
+    if (!rejected.result.ok) assert.equal(rejected.result.message, "Use an email address in the @agh.edu.pl domain");
+    const { result, sent } = await ask({ locale: "en", email: "en@agh.edu.pl" });
+    assert.equal(result.ok, true);
+    assert.match(sent[0]?.confirmUrl ?? "", /\/en\/potwierdz\//);
+    assert.equal(sent[0]?.locale, "en");
   });
 
   test("błędna domena nie uruchamia wysyłki", async () => {
@@ -127,7 +143,9 @@ describe("rezerwacje", { concurrency: false }, () => {
     const to = DateTime.fromISO(date, { zone: bookingConfig.timeZone }).plus({ days: 1 }).startOf("day").toUTC().toISO()!;
     const visible = await publicReservations("2-06", from, to);
     assert.equal(visible.length, 1);
-    assert.deepEqual(Object.keys(visible[0] ?? {}).sort(), ["endsAt", "roomId", "startsAt"]);
+    assert.equal(visible[0]?.displayName, "Anna Nowak");
+    assert.equal(visible[0]?.purpose, "zajęcia");
+    assert.deepEqual(Object.keys(visible[0] ?? {}).sort(), ["displayName", "endsAt", "purpose", "roomId", "startsAt"]);
     const blob = JSON.stringify(visible);
     assert.equal(blob.includes("agh.edu.pl"), false);
     assert.equal(blob.includes("600700800"), false);

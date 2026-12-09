@@ -43,9 +43,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeLabel = "Zamknij",
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  closeLabel?: string
 }) {
   return (
     <DialogPortal>
@@ -54,7 +56,7 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed inset-0 z-50 grid h-dvh max-h-dvh w-full max-w-none translate-none content-start gap-4 overflow-y-auto rounded-none border border-[var(--line)] bg-white p-4 text-base text-[var(--ink)] outline-none",
-          "md:inset-auto md:top-1/2 md:left-1/2 md:h-auto md:max-h-[calc(100%-2rem)] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:overflow-visible md:rounded-md",
+          "md:inset-auto md:top-1/2 md:left-1/2 md:h-auto md:max-h-[calc(100%-2rem)] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:overflow-y-auto md:rounded-md",
           className
         )}
         {...props}
@@ -73,7 +75,7 @@ function DialogContent({
           >
             <XIcon
             />
-            <span className="sr-only">Zamknij</span>
+            <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>

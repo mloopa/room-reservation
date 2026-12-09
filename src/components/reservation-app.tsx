@@ -8,13 +8,14 @@ import { DayAgenda } from "@/components/day-agenda";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { WeekCalendar } from "@/components/week-calendar";
-import { messages } from "@/lib/messages";
+import { copy, type Locale } from "@/lib/i18n";
 import { addDaysIso, mondayIso, warsawTodayIso, weekDays, weekRangeLabel } from "@/lib/time";
 
 type Room = { id: string; name: string };
-type Reservation = { roomId: string; startsAt: string; endsAt: string };
+type Reservation = { roomId: string; startsAt: string; endsAt: string; displayName: string; purpose: string };
 
-export function ReservationApp() {
+export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
+  const text = copy(locale);
   const search = useSearchParams();
   const requestedRoom = search.get("sala");
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -110,7 +111,7 @@ export function ReservationApp() {
   }, []);
 
   const today = warsawTodayIso();
-  const days = weekDays(weekMonday, today);
+  const days = weekDays(weekMonday, today, locale);
   const selectedInWeek = days.some((day) => day.iso === selectedDate);
 
   function shiftWeek(delta: number) {
@@ -138,16 +139,17 @@ export function ReservationApp() {
   return (
     <div className="min-h-full bg-white">
       <SiteHeader
+        locale={locale}
         action={
           <Button type="button" className="h-11 w-full text-base sm:w-auto" onClick={openBlank} disabled={!roomId}>
-            Zarezerwuj salę
+            {text.book}
           </Button>
         }
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4">
         <form className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => event.preventDefault()}>
           <label className="flex flex-col gap-1 text-sm">
-            Sala
+            {text.roomLabel}
             <select className="field" value={roomId} onChange={(event) => setRoomId(event.target.value)}>
               {rooms.map((room) => (
                 <option key={room.id} value={room.id}>{room.name}</option>
@@ -155,7 +157,7 @@ export function ReservationApp() {
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            Tydzień zawierający
+            {text.weekContaining}
             <input
               className="field"
               type="date"
@@ -170,36 +172,37 @@ export function ReservationApp() {
           </label>
           <div className="flex gap-2 overflow-x-auto pb-1">
             <Button type="button" variant="outline" className="h-11 text-base" onClick={() => shiftWeek(-1)}>
-              Poprzedni tydzień
+              {text.previousWeek}
             </Button>
             <Button type="button" variant="outline" className="h-11 text-base" onClick={goToday}>
-              Dziś
+              {text.today}
             </Button>
             <Button type="button" variant="outline" className="h-11 text-base" onClick={() => shiftWeek(1)}>
-              Następny tydzień
+              {text.nextWeek}
             </Button>
           </div>
         </form>
-        <p className="text-base">Zakres: {weekRangeLabel(weekMonday)}</p>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Legenda">
-          <li>Wolna — termin można wybrać</li>
-          <li>Zajęta — rezerwacja potwierdzona</li>
-          <li>Poza godzinami rezerwacji</li>
+        <p className="text-base">{text.range}: {weekRangeLabel(weekMonday, locale)}</p>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={text.legend}>
+          <li>{text.freeLegend}</li>
+          <li>{text.busyLegend}</li>
+          <li>{text.outsideLegend}</li>
         </ul>
-        <section aria-label="Kalendarz dostępności" aria-busy={status === "loading" || refreshing}>
+        <section aria-label={text.calendar} aria-busy={status === "loading" || refreshing}>
           {roomsError ? (
-            <StatusMessage message={messages.roomsError} onRetry={() => setReloadKey((value) => value + 1)} />
+            <StatusMessage message={text.roomsError} retry={text.retry} onRetry={() => setReloadKey((value) => value + 1)} />
           ) : status === "error" ? (
-            <StatusMessage message={messages.loadError} onRetry={() => setReloadKey((value) => value + 1)} />
+            <StatusMessage message={text.loadError} retry={text.retry} onRetry={() => setReloadKey((value) => value + 1)} />
           ) : status === "loading" && reservations.length === 0 ? (
-            <p role="status" className="py-8 text-base">{messages.loading}</p>
+            <p role="status" className="py-8 text-base">{text.loading}</p>
           ) : (
             <div className="flex flex-col gap-3">
-              {refreshing ? <p role="status" className="text-sm">{messages.refreshing}</p> : null}
+              {refreshing ? <p role="status" className="text-sm">{text.refreshing}</p> : null}
               {status === "ready" && reservations.length === 0 ? (
-                <p className="text-base">{messages.emptyWeek}</p>
+                <p className="text-base">{text.emptyWeek}</p>
               ) : null}
               <WeekCalendar
+                locale={locale}
                 monday={weekMonday}
                 today={today}
                 reservations={reservations}
@@ -209,6 +212,7 @@ export function ReservationApp() {
                 }}
               />
               <DayAgenda
+                locale={locale}
                 monday={weekMonday}
                 today={today}
                 selectedDate={selectedInWeek ? selectedDate : weekMonday}
@@ -224,13 +228,14 @@ export function ReservationApp() {
           )}
         </section>
         <p className="pb-2 text-sm text-[var(--quiet)]">
-          <Link className="underline" href="/admin">Lista dla administratora</Link>
+          <Link className="underline" href={locale === "en" ? "/en/admin" : "/admin"}>{text.adminLink}</Link>
         </p>
       </div>
       <BookingDialog
         open={seed !== null}
         session={formSession}
         seed={seed}
+        locale={locale}
         rooms={rooms}
         onClose={() => setSeed(null)}
       />
@@ -238,11 +243,11 @@ export function ReservationApp() {
   );
 }
 
-function StatusMessage({ message, onRetry }: { message: string; onRetry: () => void }) {
+function StatusMessage({ message, retry, onRetry }: { message: string; retry: string; onRetry: () => void }) {
   return (
     <div className="flex flex-col items-start gap-3 py-8" role="alert">
       <p className="text-base">{message}</p>
-      <Button type="button" variant="outline" className="h-11 text-base" onClick={onRetry}>Spróbuj ponownie</Button>
+      <Button type="button" variant="outline" className="h-11 text-base" onClick={onRetry}>{retry}</Button>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { requestReservation } from "@/lib/booking";
+import { asLocale } from "@/lib/i18n";
 import { asRecord, asString, clientIp, json, readJson, rejectCrossSite } from "@/lib/http";
 import { messages } from "@/lib/messages";
 
@@ -20,10 +21,12 @@ export async function POST(request: Request) {
         date: asString(record.date),
         start: asString(record.start),
         end: asString(record.end),
+        displayName: asString(record.displayName),
+        purpose: asString(record.purpose),
         email: asString(record.email),
         phone: asString(record.phone),
       },
-      { ip: clientIp(request) },
+      { ip: clientIp(request), locale: asLocale(asString(record.locale)) },
     );
     if (!result.ok) {
       return json({ ok: false, field: result.field, message: result.message }, result.status);
