@@ -1,5 +1,5 @@
 import { bookingConfig } from "@/lib/booking-config";
-import { copy, type Locale } from "@/lib/i18n";
+import { copy, occupiedLabel, type Locale } from "@/lib/i18n";
 import { dayBlocks } from "@/lib/schedule";
 import { formatMinutes, weekDays } from "@/lib/time";
 
@@ -58,14 +58,13 @@ export function DayAgenda({
             {blocks.map((block) => {
               const range = `${block.startLabel}–${block.endLabel}`;
               if (block.kind === "busy") {
-                const who = block.displayName || text.busy;
+                const label = occupiedLabel(locale, block.displayName, block.purpose);
                 return (
                   <li key={`${block.startLabel}-busy`} className="occupied-block flex flex-col gap-0.5 rounded-md px-3 py-3">
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-base font-medium">{who}</span>
+                      <span className="text-base font-medium">{label}</span>
                       <span className="shrink-0 text-sm">{range}</span>
                     </div>
-                    {block.purpose ? <span className="text-sm">{block.purpose}</span> : null}
                   </li>
                 );
               }

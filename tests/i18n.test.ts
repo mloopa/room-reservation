@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pathFor } from "../src/lib/i18n.ts";
+import { occupiedLabel, pathFor } from "../src/lib/i18n.ts";
 
 test("przełącznik języka zachowuje podstronę", () => {
   assert.equal(pathFor("en", "/"), "/en");
@@ -9,4 +9,11 @@ test("przełącznik języka zachowuje podstronę", () => {
   assert.equal(pathFor("pl", "/en"), "/");
   assert.equal(pathFor("pl", "/en/admin"), "/admin");
   assert.equal(pathFor("pl", "/en/potwierdz/abc"), "/potwierdz/abc");
+});
+
+test("zajęty termin mówi, kto i po co", () => {
+  assert.equal(occupiedLabel("pl", "Michał Lupa", "test"), "Zajęta przez: Michał Lupa — test");
+  assert.equal(occupiedLabel("pl", "Anna Nowak", ""), "Zajęta przez: Anna Nowak");
+  assert.equal(occupiedLabel("pl", "", ""), "Zajęta");
+  assert.equal(occupiedLabel("en", "Michał Lupa", "test"), "Occupied by: Michał Lupa — test");
 });

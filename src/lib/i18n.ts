@@ -46,7 +46,8 @@ const en: Copy = {
   range: "Range",
   legend: "Legend",
   freeLegend: "Free — you can book this time",
-  busyLegend: "Busy — name and a short description",
+  busyLegend: "Occupied by: name and reason",
+  busyBy: "Occupied by:",
   outsideLegend: "Outside booking hours",
   calendar: "Availability calendar",
   week: "Week",
@@ -98,6 +99,15 @@ const en: Copy = {
 
 export function copy(locale: Locale): Copy {
   return locale === "en" ? en : messages;
+}
+
+export function occupiedLabel(locale: Locale, name: string, purpose: string): string {
+  const text = copy(locale);
+  const who = name.trim();
+  const why = purpose.trim();
+  if (!who) return text.busy;
+  if (!why) return `${text.busyBy} ${who}`;
+  return `${text.busyBy} ${who} — ${why}`;
 }
 
 export function pathFor(locale: Locale, pathname: string): string {

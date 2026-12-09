@@ -1,11 +1,11 @@
 import { bookingConfig } from "@/lib/booking-config";
-import { copy, type Locale } from "@/lib/i18n";
+import { copy, occupiedLabel, type Locale } from "@/lib/i18n";
 import { dayBlocks } from "@/lib/schedule";
 import { formatMinutes, weekDays, type WeekDay } from "@/lib/time";
 
 type Reservation = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
 
-const SLOT_PX = 40;
+const SLOT_PX = 52;
 
 export function WeekCalendar({
   locale = "pl",
@@ -115,21 +115,18 @@ function DayColumn({
         const blockHeight = ((block.endMinutes - block.startMinutes) / bookingConfig.slotMinutes) * SLOT_PX;
         const range = `${block.startLabel}–${block.endLabel}`;
         if (block.kind === "busy") {
-          const who = block.displayName || text.busy;
+          const label = occupiedLabel(locale, block.displayName, block.purpose);
           return (
             <div
               key={`${block.startLabel}-busy`}
               role="group"
-              aria-label={[who, block.purpose, `${day.long} ${day.num}`, range].filter(Boolean).join(", ")}
-              title={[who, block.purpose, range].filter(Boolean).join(" · ")}
-              className="occupied-block absolute inset-x-1 z-[1] flex flex-col justify-center overflow-hidden px-1"
+              aria-label={`${label}, ${day.long} ${day.num}, ${range}`}
+              title={`${label} · ${range}`}
+              className="occupied-block absolute inset-x-1 z-[1] flex flex-col justify-center gap-0.5 overflow-hidden px-1"
               style={{ top, height: Math.max(blockHeight - 2, 20) }}
             >
-              <span className="truncate text-sm font-medium leading-tight">{who}</span>
-              {block.purpose && blockHeight >= 56 ? (
-                <span className="truncate text-sm leading-tight">{block.purpose}</span>
-              ) : null}
-              {blockHeight >= 76 ? <span className="truncate text-sm leading-tight">{range}</span> : null}
+              <span className="text-[11px] font-medium leading-[13px]">{label}</span>
+              {blockHeight >= 140 ? <span className="text-[11px] leading-[13px]">{range}</span> : null}
             </div>
           );
         }
