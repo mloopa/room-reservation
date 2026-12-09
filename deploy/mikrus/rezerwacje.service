@@ -1,0 +1,22 @@
+[Unit]
+Description=Rezerwacja sal
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=rezerwacje
+Group=rezerwacje
+WorkingDirectory=/opt/rezerwacje
+Environment=NODE_ENV=production
+Environment=HOSTNAME=::
+Environment=PORT=3847
+EnvironmentFile=/etc/rezerwacje.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+MemoryMax=400M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

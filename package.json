@@ -9,6 +9,7 @@
     "lint": "eslint",
     "migrate": "node scripts/migrate.mjs",
     "seed": "node scripts/seed.mjs",
+    "pack:mikrus": "bash scripts/pack-mikrus.sh",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

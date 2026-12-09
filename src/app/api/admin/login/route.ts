@@ -8,14 +8,10 @@ import {
   noteLoginFailure,
   passwordMatches,
 } from "@/lib/admin-auth";
-import { clientIp, rejectCrossSite } from "@/lib/http";
+import { clientIp, rejectCrossSite, secureCookie } from "@/lib/http";
 
 function redirectTo(path: string): NextResponse {
   return new NextResponse(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store" } });
-}
-
-function secureCookie(request: Request): boolean {
-  return new URL(request.url).protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
 }
 
 export async function POST(request: Request) {

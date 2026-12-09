@@ -16,6 +16,16 @@ export function rejectCrossSite(request: Request): NextResponse | null {
   return null;
 }
 
+export function secureCookie(request: Request): boolean {
+  if (request.headers.get("x-forwarded-proto") === "https") return true;
+  try {
+    if (new URL(request.url).protocol === "https:") return true;
+  } catch {
+    // Adres żądania za proxy bywa niekompletny. Wtedy decyduje APP_BASE_URL.
+  }
+  return (process.env.APP_BASE_URL ?? "").trim().startsWith("https://");
+}
+
 export function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   const candidate = (forwarded?.split(",")[0] ?? request.headers.get("x-real-ip") ?? "").trim();

@@ -37,6 +37,9 @@ yarn-error.log*
 # local PGlite data
 .pglite/
 
+# paczka wdrożeniowa na Mikrusa
+/rezerwacje-mikrus.tgz
+
 # vercel
 .vercel
 

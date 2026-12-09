@@ -42,17 +42,52 @@ Godziny, krok 30 minut, strefa `Europe/Warsaw` i limity wysyłki są w `src/lib/
 
 Jedyna aktywna sala to Sala 2.06 (`id` `2-06`). Kolejną salę dodaj nową migracją `insert` do tabeli `rooms`. Nie usuwaj kolumn, których używa już opublikowana baza. Potwierdzenie rezerwacji idzie e-mailem do osoby rezerwującej. Po zapisie informacja z telefonem idzie na `ADMIN_NOTIFY_EMAIL`. Kalendarz telefonu nie pokazuje. Lista pod `/admin` jest widoczna po haśle `ADMIN_PASSWORD`. Aplikacja nie wysyła SMS.
 
-## Wdrożenie
+## Wdrożenie na Mikrusie 2.1
 
-Aplikacja potrzebuje procesu Node.js i PostgreSQL. Konto UNIX na galaxy albo student oraz baza MySQL z Panelu AGH tego nie zastępują: strony domowe CRI obsługują PHP, a ta aplikacja nie działa na MySQL. `DATABASE_URL` musi wskazywać PostgreSQL. Bez tego proces w trybie produkcyjnym nie trzyma danych między restartami. `APP_BASE_URL` musi być adresem `https://…` tej samej domeny, pod którą działa aplikacja. `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` oraz `SMTP_USER` i `SMTP_PASSWORD` wskazują skrzynkę, z której wychodzą linki i informacja dla `srslab@agh.edu.pl`. Wartości trzymaj w środowisku procesu, nie w repozytorium.
+Aplikacja potrzebuje Node.js i PostgreSQL. Budowanie zrób na swoim komputerze. Na Mikrusie 2.1 (1 GB RAM) uruchamia się tylko gotowa paczka i mała baza. Skrypt dodaje 1 GB pliku wymiany i ogranicza PostgreSQL do 64 MB `shared_buffers`.
+
+Na komputerze:
 
 ```bash
+git clone https://github.com/mloopa/room-reservation.git
+cd room-reservation
 npm ci
-npm run build
-npm start
+npm run pack:mikrus
 ```
 
-`npm run build` wykonuje migracje. Aplikację wystaw za odwrotnym proxy z certyfikatem TLS.
+Powstaje `rezerwacje-mikrus.tgz`. Polecenie SSH i port są w panelu Mikrusa (port to zwykle `10000` plus numer serwera). Wgraj paczkę tym samym hostem i portem:
+
+```bash
+scp -P PORT_SSH rezerwacje-mikrus.tgz root@HOST:/root/
+ssh -p PORT_SSH root@HOST
+```
+
+Na serwerze:
+
+```bash
+mkdir -p /opt/rezerwacje
+tar -xzf /root/rezerwacje-mikrus.tgz -C /opt/rezerwacje
+bash /opt/rezerwacje/deploy/mikrus/setup.sh
+nano /etc/rezerwacje.env
+```
+
+W `/etc/rezerwacje.env` ustaw trzy rzeczy: `APP_BASE_URL` (adres `https://…` bez ścieżki), `SMTP_PASSWORD` (hasło do aplikacji z webmaila AGH) i `ADMIN_PASSWORD`. Potem:
+
+```bash
+systemctl restart rezerwacje
+```
+
+Aplikacja słucha na porcie `3847` po IPv6. HTTPS dokłada Mikrus, nie instaluj certbota. Najpierw sprawdź, że proces odpowiada, i dopiero wtedy podepnij domenę. W terminalu serwera:
+
+```bash
+domena rezerwacje.bieda.it 3847
+```
+
+Możesz wybrać inną nazwę w domenach `bieda.it`, `byst.re` albo `toadres.pl`. Ten sam adres wpisz w `APP_BASE_URL` i zrestartuj usługę. Własną domenę podepnij przez Cloudflare albo mechanizm Mikrusa i też wpisz ją w `APP_BASE_URL`.
+
+Sprawdzenie: otwórz stronę, zarezerwuj termin na swój adres `@agh.edu.pl`, potwierdź link i zobacz, czy list doszedł na `srslab@agh.edu.pl`. Lista telefonów jest pod `/admin`.
+
+Logi: `journalctl -u rezerwacje -n 50 --no-pager`. Kopia bazy: `runuser -u postgres -- pg_dump rezerwacje > rezerwacje.sql`.
 
 ## Testy
 
