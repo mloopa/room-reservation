@@ -31,9 +31,14 @@ if ! swapon --show | grep -q '/swapfile'; then
     dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none
   fi
   chmod 600 /swapfile
-  mkswap /swapfile
-  swapon /swapfile
-  grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  mkswap /swapfile >/dev/null
+  if swapon /swapfile; then
+    grep -q '/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  else
+    echo "Plik wymiany jest wyłączony na tym serwerze. Usługa ruszy bez niego."
+    swapoff /swapfile 2>/dev/null || true
+    rm -f /swapfile
+  fi
 fi
 
 pg_conf="$(find /etc/postgresql -path '*/main/postgresql.conf' | head -n 1)"

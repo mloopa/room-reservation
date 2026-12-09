@@ -44,7 +44,7 @@ Jedyna aktywna sala to Sala 2.06 (`id` `2-06`). Kolejną salę dodaj nową migra
 
 ## Wdrożenie na Mikrusie 2.1
 
-Aplikacja potrzebuje Node.js i PostgreSQL. Budowanie zrób na swoim komputerze. Na Mikrusie 2.1 (1 GB RAM) uruchamia się tylko gotowa paczka i mała baza. Skrypt dodaje 1 GB pliku wymiany i ogranicza PostgreSQL do 64 MB `shared_buffers`.
+Aplikacja potrzebuje Node.js i PostgreSQL. Budowanie zrób na swoim komputerze. Na Mikrusie 2.1 (1 GB RAM) uruchamia się tylko gotowa paczka i mała baza. Skrypt ogranicza PostgreSQL do 64 MB `shared_buffers` i próbuje dodać 1 GB pliku wymiany. Na Mikrusie wymiana bywa zablokowana — wtedy instalacja idzie dalej bez niej.
 
 Na komputerze:
 
