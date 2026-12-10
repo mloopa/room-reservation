@@ -146,8 +146,9 @@ function monthView(filters, events, now) {
   const weeks = monthGrid(year, month)
     .map(
       (week) => `<tr>${week
-        .map((day) => {
+        .map((day, index) => {
           if (!day) return "<td></td>";
+          const weekday = WEEKDAYS_SHORT[index];
           const date = isoDate({ year, month, day });
           const covered = events.filter((event) => eventCoversDay(event, year, month, day));
           const shown = covered.slice(0, 3);
@@ -162,8 +163,13 @@ function monthView(filters, events, now) {
             extra > 0
               ? `<a class="more" href="${esc(homeQuery(filters, { day: date }))}">Jeszcze ${extra}</a>`
               : "";
-          const todayCell = today.year === year && today.month === month && today.day === day ? " today" : "";
-          return `<td class="${todayCell}"><a class="num" href="${esc(homeQuery(filters, { day: date }))}">${day}</a>${links}${more}</td>`;
+          const classes = [
+            today.year === year && today.month === month && today.day === day ? "today" : "",
+            links ? "" : "empty-day",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return `<td class="${classes}"><a class="num" href="${esc(homeQuery(filters, { day: date }))}">${day}</a> <span class="wd">${esc(weekday)}</span>${links}${more}</td>`;
         })
         .join("")}</tr>`,
     )
@@ -214,7 +220,7 @@ export function renderEvent(event, pageUrl, now) {
     <dl class="facts">
       ${when.sameDay
         ? `<dt>Data</dt><dd>${esc(when.date)}</dd><dt>Godziny</dt><dd>${esc(when.time)} <span class="when">czas warszawski</span></dd>`
-        : `<dt>Rozpoczęcie</dt><dd>${esc(when.date)}</dd><dt>Zakończenie</dt><dd>${esc(when.time)} <span class="when">czas warszawski</span></dd>`}
+        : `<dt>Rozpoczęcie</dt><dd>${esc(when.date)} <span class="when">czas warszawski</span></dd><dt>Zakończenie</dt><dd>${esc(when.time)} <span class="when">czas warszawski</span></dd>`}
       <dt>Forma</dt><dd>${esc(FORMAT_LABELS[event.format])}</dd>
       <dt>Dla kogo</dt><dd>${esc(AUDIENCE_LABELS[event.audience])}</dd>
       <dt>Organizator</dt><dd>${esc(event.organizer)}</dd>
