@@ -163,13 +163,9 @@ function monthView(filters, events, now) {
             extra > 0
               ? `<a class="more" href="${esc(homeQuery(filters, { day: date }))}">Jeszcze ${extra}</a>`
               : "";
-          const classes = [
-            today.year === year && today.month === month && today.day === day ? "today" : "",
-            links ? "" : "empty-day",
-          ]
-            .filter(Boolean)
-            .join(" ");
-          return `<td class="${classes}"><a class="num" href="${esc(homeQuery(filters, { day: date }))}">${day}</a> <span class="wd">${esc(weekday)}</span>${links}${more}</td>`;
+          const todayCell = today.year === year && today.month === month && today.day === day ? "today" : "";
+          const mark = links ? `<span class="mark" aria-hidden="true"></span>` : "";
+          return `<td class="${todayCell}"><a class="num" href="${esc(homeQuery(filters, { day: date }))}">${day}</a>${mark} <span class="wd">${esc(weekday)}</span>${links}${more}</td>`;
         })
         .join("")}</tr>`,
     )
@@ -188,6 +184,12 @@ function monthView(filters, events, now) {
       <thead><tr>${WEEKDAYS_SHORT.map((day) => `<th scope="col">${day}</th>`).join("")}</tr></thead>
       <tbody>${weeks}</tbody>
     </table>
+    ${events.length ? `<ul class="month-agenda">${events
+      .map((event) => {
+        const when = formatWhen(event.starts_at, event.ends_at);
+        return `<li><a href="/wydarzenia/${esc(event.slug)}">${esc(event.title)}</a> <span class="when">${esc(when.full)}</span></li>`;
+      })
+      .join("")}</ul>` : ""}
     ${empty}`;
 }
 
