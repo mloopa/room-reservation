@@ -1,0 +1,20 @@
+[Unit]
+Description=Kalendarz wydarzeń WTK
+After=network.target
+
+[Service]
+Type=simple
+User=wtk-events
+Group=wtk-events
+WorkingDirectory=/opt/wtk-events
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--disable-warning=ExperimentalWarning
+EnvironmentFile=/etc/wtk-events.env
+ExecStart=/usr/bin/node src/server.mjs
+Restart=on-failure
+RestartSec=3
+MemoryMax=200M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
