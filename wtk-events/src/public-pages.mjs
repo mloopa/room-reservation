@@ -109,6 +109,7 @@ export function subscribeBar(origin) {
     <a href="${esc(feeds.googleUrl)}">Add to Google Calendar</a>
     <a href="${esc(feeds.webcalUrl)}">Add to iCal</a>
     <a href="/calendar.ics">Download .ics</a>
+    <p class="when">On a Mac or iPhone, iCal opens Apple Calendar. Other apps can use the .ics file.</p>
   </div>`;
 }
 

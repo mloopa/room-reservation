@@ -53,7 +53,8 @@ h1 { font-size: 28px; line-height: 1.2; margin: 0; font-weight: 700; }
 h2 { font-size: 22px; margin: 28px 0 10px; }
 .toolbar, .switch, .filters, .meta, .actions, .row, .admin-actions, .subscribe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .subscribe { margin: 0 0 16px; }
-.subscribe span { color: var(--quiet); font-size: 14px; }
+.subscribe span, .subscribe .when { color: var(--quiet); font-size: 14px; }
+.subscribe .when { flex-basis: 100%; margin: 0; }
 .subscribe a, .add-cal a { min-height: 44px; display: inline-flex; align-items: center; }
 .add-cal { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
 .toolbar { justify-content: space-between; margin: 8px 0 16px; }
@@ -168,6 +169,7 @@ legend { font-size: 14px; color: var(--quiet); }
   .mark { display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 2px; border-radius: 50%; background: var(--orange); vertical-align: middle; }
   .month-agenda { display: block; }
   .search { flex-basis: 100%; }
+  .subscribe { flex-direction: column; align-items: flex-start; }
 }
 `;
 
