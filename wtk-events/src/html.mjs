@@ -181,7 +181,7 @@ export function layout({ title, body, admin = false }) {
   <header class="site">
     <div class="wrap site-inner">
       <a class="brand" href="${admin ? "/admin" : "/"}">
-        <img src="/mark.png" alt="Faculty of Space Technologies, AGH University of Krakow" width="597" height="230">
+        <img src="/mark.png?v=2" alt="Faculty of Space Technologies, AGH University of Krakow" width="585" height="218">
         <p class="site-title">${admin ? "Calendar desk" : "Event calendar"}</p>
       </a>
       <nav>${admin ? '<a href="/">Public calendar</a>' : '<a href="/admin">Admin</a>'}</nav>
