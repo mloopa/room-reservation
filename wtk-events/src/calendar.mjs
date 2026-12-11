@@ -2,15 +2,15 @@ import { toUtcStamp } from "./time.mjs";
 
 export function calendarFields(event, pageUrl) {
   let location = "";
-  if (event.format === "online") location = event.online_url || "Spotkanie online";
+  if (event.format === "online") location = event.online_url || "Online meeting";
   else if (event.format === "hybrid") {
-    location = [event.location, event.online_url || "spotkanie hybrydowe"].filter(Boolean).join(" · ");
+    location = [event.location, event.online_url || "hybrid meeting"].filter(Boolean).join(" · ");
   } else location = event.location || "";
 
-  const lines = [event.description.trim(), "", `Karta wydarzenia: ${pageUrl}`];
-  if (event.registration_url) lines.push(`Rejestracja: ${event.registration_url}`);
-  if (event.event_url) lines.push(`Strona wydarzenia: ${event.event_url}`);
-  if (event.online_url && event.format !== "stationary") lines.push(`Spotkanie online: ${event.online_url}`);
+  const lines = [event.description.trim(), "", `Event page: ${pageUrl}`];
+  if (event.registration_url) lines.push(`Registration: ${event.registration_url}`);
+  if (event.event_url) lines.push(`Website: ${event.event_url}`);
+  if (event.online_url && event.format !== "stationary") lines.push(`Online meeting: ${event.online_url}`);
   return { location, details: lines.join("\n") };
 }
 
@@ -71,7 +71,7 @@ export function buildIcs(event, pageUrl) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//WTK AGH//Kalendarz wydarzen//PL",
+    "PRODID:-//Faculty of Space Technologies AGH//Event calendar//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",

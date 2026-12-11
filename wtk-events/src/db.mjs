@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { CATEGORY_SEED, slugify } from "./labels.mjs";
+import { CATEGORY_PREVIOUS, CATEGORY_SEED, slugify } from "./labels.mjs";
 import { warsawLocalToUtc } from "./time.mjs";
 
 const FAR_FUTURE = "9999-12-31T00:00:00.000Z";
@@ -13,6 +13,7 @@ export function openDatabase(dataDir) {
   db.exec("pragma foreign_keys = ON");
   db.exec("pragma busy_timeout = 5000");
   migrate(db);
+  alignCatalog(db);
   return db;
 }
 
@@ -96,17 +97,44 @@ function seedExample(db) {
     "11111111-1111-4111-8111-111111111111",
     "space-seminar-space-biotechnology",
     "Space Seminar: Space Biotechnology",
-    "Seminarium o biotechnologii kosmicznej. Przykład testowy — to nie jest ogłoszenie rzeczywistego wydarzenia Wydziału.",
+    "A seminar on space biotechnology. Test example — this is not an announcement of a real Faculty event.",
     "space-seminars",
     start.toISOString(),
     end.toISOString(),
     "stationary",
     "everyone",
     "AGH University of Krakow",
-    "Wydział Technologii Kosmicznych AGH",
+    "Faculty of Space Technologies, AGH University of Krakow",
     now,
     now,
   );
+}
+
+const EXAMPLE_ID = "11111111-1111-4111-8111-111111111111";
+const OLD_EXAMPLE_DESCRIPTION =
+  "Seminarium o biotechnologii kosmicznej. Przykład testowy — to nie jest ogłoszenie rzeczywistego wydarzenia Wydziału.";
+const NEW_EXAMPLE_DESCRIPTION =
+  "A seminar on space biotechnology. Test example — this is not an announcement of a real Faculty event.";
+const OLD_ORGANIZER = "Wydział Technologii Kosmicznych AGH";
+const NEW_ORGANIZER = "Faculty of Space Technologies, AGH University of Krakow";
+
+function alignCatalog(db) {
+  const read = db.prepare("select name, color from categories where id = ?");
+  const write = db.prepare("update categories set name = ?, color = ? where id = ?");
+  for (const [id, name, color] of CATEGORY_SEED) {
+    const row = read.get(id);
+    const previous = CATEGORY_PREVIOUS[id];
+    if (!row || !previous) continue;
+    const nextName = previous.names.includes(row.name) ? name : row.name;
+    const nextColor = row.color.toLowerCase() === previous.color.toLowerCase() ? color : row.color;
+    if (nextName !== row.name || nextColor.toLowerCase() !== row.color.toLowerCase()) write.run(nextName, nextColor, id);
+  }
+  db.prepare("update events set description = ? where id = ? and description = ?").run(
+    NEW_EXAMPLE_DESCRIPTION,
+    EXAMPLE_ID,
+    OLD_EXAMPLE_DESCRIPTION,
+  );
+  db.prepare("update events set organizer = ? where id = ? and organizer = ?").run(NEW_ORGANIZER, EXAMPLE_ID, OLD_ORGANIZER);
 }
 
 const EVENT_COLUMNS = `e.id, e.slug, e.title, e.description, e.category_id, e.starts_at, e.ends_at,

@@ -1,34 +1,19 @@
-const MONTHS_GENITIVE = [
-  "stycznia",
-  "lutego",
-  "marca",
-  "kwietnia",
-  "maja",
-  "czerwca",
-  "lipca",
-  "sierpnia",
-  "września",
-  "października",
-  "listopada",
-  "grudnia",
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
-const MONTHS_NOMINATIVE = [
-  "styczeń",
-  "luty",
-  "marzec",
-  "kwiecień",
-  "maj",
-  "czerwiec",
-  "lipiec",
-  "sierpień",
-  "wrzesień",
-  "październik",
-  "listopad",
-  "grudzień",
-];
-
-export const WEEKDAYS_SHORT = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
+export const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function pad(value) {
   return String(value).padStart(2, "0");
@@ -102,11 +87,11 @@ export function clock(parts) {
 }
 
 export function longDate(parts) {
-  return `${parts.day} ${MONTHS_GENITIVE[parts.month - 1]} ${parts.year}`;
+  return `${parts.day} ${MONTHS[parts.month - 1]} ${parts.year}`;
 }
 
 export function monthLabel(year, month) {
-  return `${MONTHS_NOMINATIVE[month - 1]} ${year}`;
+  return `${MONTHS[month - 1]} ${year}`;
 }
 
 export function formatWhen(startIso, endIso) {

@@ -1,10 +1,12 @@
-# Kalendarz wydarzeń WTK
+# Event calendar, Faculty of Space Technologies
 
-Publiczny kalendarz Wydziału Technologii Kosmicznych AGH oraz panel do publikowania wydarzeń. Aplikacja jest niezależna od rezerwacji sal: ma własny katalog, bazę SQLite, katalog grafik i usługę systemową.
+Public calendar for the Faculty of Space Technologies at AGH University of Krakow, and a desk for publishing events. The app is separate from room booking: its own directory, SQLite database, image folder, and systemd service.
 
-## Uruchomienie lokalne
+The public page opens on the month calendar. The interface is in English. Times are stored in UTC and shown in Europe/Warsaw.
 
-Wymagany jest Node.js 22.
+## Run locally
+
+Node.js 22 is required.
 
 ```bash
 cd wtk-events
@@ -13,66 +15,66 @@ export $(grep -v '^#' .env | xargs)
 npm start
 ```
 
-Aplikacja słucha na `http://127.0.0.1:3851`. Testy:
+The app listens on `http://127.0.0.1:3851`. Tests:
 
 ```bash
 npm test
 ```
 
-## Konfiguracja
+## Configuration
 
-Sekrety i adres publiczny są w pliku środowiska, nie w repozytorium. Na serwerze jest to `/etc/wtk-events.env` (uprawnienia `600`).
+Secrets and the public address live in the environment file, not in the repository. On the server that file is `/etc/wtk-events.env` (mode `600`).
 
-| Zmienna | Znaczenie |
+| Variable | Meaning |
 | --- | --- |
-| `PORT` | Port usługi. Na serwerze: `3851`. |
-| `HOST` | Adres nasłuchu. Na serwerze: `::`. |
-| `DATA_DIR` | Katalog bazy i grafik. Na serwerze: `/var/lib/wtk-events`. |
-| `APP_BASE_URL` | Publiczny adres `https://…` bez końcowego ukośnika. Trafia do linków kalendarza i pliku `.ics`. |
-| `COOKIE_SECURE` | `1` za HTTPS. |
+| `PORT` | Service port. On the server: `3851`. |
+| `HOST` | Bind address. On the server: `::`. |
+| `DATA_DIR` | Database and images. On the server: `/var/lib/wtk-events`. |
+| `APP_BASE_URL` | Public `https://…` address without a trailing slash. Used in calendar links and `.ics` files. |
+| `COOKIE_SECURE` | `1` behind HTTPS. |
 
-Baza to `DATA_DIR/events.db`. Grafiki są w `DATA_DIR/uploads`. Oba katalogi leżą poza `/opt/wtk-events`, więc wdrożenie kodu ich nie nadpisuje.
+The database is `DATA_DIR/events.db`. Images are in `DATA_DIR/uploads`. Both sit outside `/opt/wtk-events`, so a code deploy does not overwrite them.
 
-## Migracje
+## Migrations
 
-Schemat powstaje przy starcie usługi. Przy pustej bazie aplikacja dodaje sześć kategorii i szkic przykładu „Space Seminar: Space Biotechnology” (15 stycznia 2027, 14:00–15:00 czasu warszawskiego). Szkic nie jest widoczny publicznie. Kolejne uruchomienie nie resetuje kategorii ani wydarzeń.
+The schema is created when the service starts. A new database gets six categories and a draft example, “Space Seminar: Space Biotechnology” (15 January 2027, 14:00–15:00 Warsaw time). The draft is not public. Later starts do not reset categories or events. If a category still has its original Polish name or seed colour, startup renames it to the English catalogue and the Faculty colours. A category an editor has already renamed or recoloured is left as it is.
 
-## Pierwsze konto administratora
+## First administrator
 
-Konta powstają tylko z linii poleceń. Hasło ma co najmniej 12 znaków. To samo polecenie zmienia hasło istniejącej nazwy i unieważnia jej sesje.
+Accounts are created only from the command line. The password must be at least 12 characters. The same command changes the password of an existing name and ends that account’s sessions.
 
 ```bash
 DATA_DIR=/var/lib/wtk-events \
 WTK_ADMIN_USER=komunikacja \
-WTK_ADMIN_PASSWORD='haslo-co-najmniej-12-znakow' \
+WTK_ADMIN_PASSWORD='at-least-12-characters' \
 node /opt/wtk-events/scripts/create-admin.mjs
 ```
 
-Nie zapisuj hasła w repozytorium ani w historii poleceń, jeżeli da się podać je przez `read`. Na serwerze pierwsze hasło leży wyłącznie w pliku dostępnym dla roota.
+Do not store the password in the repository or in shell history. On the server the first password is only in a file readable by root.
 
-## Kopia i odtworzenie
+## Backup and restore
 
-Kopia obejmuje bazę oraz grafiki:
+The backup includes the database and the images:
 
 ```bash
 mkdir -p /var/backups/wtk-events
 DATA_DIR=/var/lib/wtk-events node /opt/wtk-events/scripts/backup.mjs /var/backups/wtk-events
 ```
 
-Odtworzenie:
+Restore:
 
 ```bash
 systemctl stop wtk-events
 rm -rf /var/lib/wtk-events/uploads
-cp /var/backups/wtk-events/ZNACZNIK-CZASU/events.db /var/lib/wtk-events/events.db
-cp -a /var/backups/wtk-events/ZNACZNIK-CZASU/uploads /var/lib/wtk-events/uploads
+cp /var/backups/wtk-events/TIMESTAMP/events.db /var/lib/wtk-events/events.db
+cp -a /var/backups/wtk-events/TIMESTAMP/uploads /var/lib/wtk-events/uploads
 chown -R wtk-events:wtk-events /var/lib/wtk-events
 systemctl start wtk-events
 ```
 
-## Aktualizacja i wycofanie
+## Update and rollback
 
-Przed podmianą kodu zrób kopię danych i zachowaj poprzednią wersję aplikacji:
+Before replacing the code, keep a copy of the data and of the previous application:
 
 ```bash
 tar -C /opt -czf /var/lib/wtk-events/app-previous.tgz wtk-events
@@ -83,7 +85,7 @@ find /opt/wtk-events -type f -exec chmod 644 {} \;
 systemctl restart wtk-events
 ```
 
-Wycofanie kodu, bez ruszania bazy i grafik:
+Roll the code back without touching the database or images:
 
 ```bash
 systemctl stop wtk-events
@@ -92,14 +94,14 @@ tar -xzf /var/lib/wtk-events/app-previous.tgz -C /opt
 systemctl start wtk-events
 ```
 
-Usługa `wtk-events` wstaje po restarcie serwera (`systemctl enable`). Rezerwacja sal jest osobną usługą `rezerwacje` na porcie 3847.
+The `wtk-events` service starts after a reboot (`systemctl enable`). Room booking is the separate `rezerwacje` service on port 3847.
 
-## Publikacja
+## Publishing
 
-Panel Mikrusa podpina domenę poleceniem `domena`, gdy coś już odpowiada na porcie:
+The Mikrus panel attaches a domain with `domena` once something is listening:
 
 ```bash
 domena wtk-events.bieda.it 3851
 ```
 
-Adres `events.spacetech.agh.edu.pl` wymaga wpisu DNS u AGH, wskazującego na ten serwer. Bez niego certyfikat i proxy nie powstaną. Po ustawieniu DNS można powtórzyć `domena events.spacetech.agh.edu.pl 3851`.
+`events.spacetech.agh.edu.pl` needs a DNS record at AGH pointing at this server. Until that exists, the certificate and proxy cannot be created. After DNS is in place, run `domena events.spacetech.agh.edu.pl 3851`.

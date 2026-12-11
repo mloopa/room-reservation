@@ -9,10 +9,10 @@ function hashPassword(password, salt) {
 export function createAdmin(db, username, password) {
   const name = String(username || "").trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,40}$/.test(name)) {
-    throw new Error("Nazwa konta może mieć 3–40 znaków: litery, cyfry, kropka, myślnik.");
+    throw new Error("Account name must be 3–40 characters: letters, digits, a dot, or a hyphen.");
   }
   if (String(password || "").length < 12) {
-    throw new Error("Hasło musi mieć co najmniej 12 znaków.");
+    throw new Error("Password must be at least 12 characters.");
   }
   const salt = randomBytes(16);
   const hash = hashPassword(password, salt);

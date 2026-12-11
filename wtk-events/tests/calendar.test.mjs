@@ -40,7 +40,7 @@ test("wydarzenie stacjonarne wymaga lokalizacji, a adres javascript jest odrzuca
     categories,
   );
   assert.equal(missing.ok, false);
-  assert.match(missing.errors.location, /lokalizację/);
+  assert.match(missing.errors.location, /location/i);
 
   const badUrl = parseEventFields(
     {
@@ -192,7 +192,7 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     assert.match(createdUrl.search, /info=zapisano/);
     const edit = await fetch(createdUrl, { headers: { cookie: cookieHeader(jar) } });
     const editHtml = await edit.text();
-    assert.match(editHtml, /Zapisano wydarzenie/);
+    assert.match(editHtml, /Event saved/);
     const image = /\/admin\/grafiki\/([a-f0-9]{32}\.png)/.exec(editHtml)[1];
     assert.equal((await fetch(`${base}/grafiki/${image}`)).status, 404);
 
@@ -209,8 +209,8 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     const publicHtml = await publicPage.text();
     assert.equal(publicPage.status, 200);
     assert.match(publicHtml, /Pokaz dla szkół/);
-    assert.match(publicHtml, /10 maja 2027, 10:00/);
-    assert.match(publicHtml, /11 maja 2027, 12:00/);
+    assert.match(publicHtml, /10 May 2027, 10:00/);
+    assert.match(publicHtml, /11 May 2027, 12:00/);
     assert.equal((await fetch(`${base}/grafiki/${image}`)).status, 200);
 
     const seminar = await fetch(`${base}/admin/wydarzenia/11111111-1111-4111-8111-111111111111`, {
@@ -229,13 +229,13 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     const seminarPage = await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology`);
     const seminarHtmlPublic = await seminarPage.text();
     assert.match(seminarHtmlPublic, /Space Seminar: Space Biotechnology/);
-    assert.match(seminarHtmlPublic, /15 stycznia 2027/);
+    assert.match(seminarHtmlPublic, /15 January 2027/);
     assert.match(seminarHtmlPublic, /14:00–15:00/);
     const google = new URL(/https:\/\/calendar\.google\.com\/calendar\/render\?[^"]+/.exec(seminarHtmlPublic)[0].replaceAll("&amp;", "&"));
     assert.equal(google.searchParams.get("text"), "Space Seminar: Space Biotechnology");
     assert.equal(google.searchParams.get("dates"), "20270115T130000Z/20270115T140000Z");
     assert.equal(google.searchParams.get("location"), "AGH University of Krakow");
-    assert.match(google.searchParams.get("details"), /rzeczywistego/);
+    assert.match(google.searchParams.get("details"), /not an announcement/);
     const outlook = new URL(
       /https:\/\/outlook\.office\.com\/calendar\/0\/deeplink\/compose\?[^"]+/.exec(seminarHtmlPublic)[0].replaceAll("&amp;", "&"),
     );
@@ -244,7 +244,7 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     const ics = unfoldIcs(await (await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/wydarzenie.ics`)).text());
     assert.match(ics, /DTSTART:20270115T130000Z/);
     assert.match(ics, /LOCATION:AGH University of Krakow/);
-    assert.match(ics, /rzeczywistego/);
+    assert.match(ics, /not an announcement/);
 
     const withdrawCsrf = /action="\/admin\/wydarzenia\/11111111-1111-4111-8111-111111111111\/wycofaj"[\s\S]*?name="csrf" value="([^"]+)"/.exec(
       await (await fetch(`${base}/admin/wydarzenia/11111111-1111-4111-8111-111111111111`, { headers: { cookie: cookieHeader(jar) } })).text(),
@@ -269,10 +269,12 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     assert.equal(removed.status, 303);
     assert.equal((await fetch(`${base}/wydarzenia/pokaz-dla-szkol`)).status, 404);
 
+    const root = await fetch(`${base}/`);
+    assert.match(await root.text(), /aria-current="page">Calendar/);
     const month = await fetch(`${base}/?view=month&month=2027-01`);
-    assert.match(await month.text(), /styczeń 2027/);
+    assert.match(await month.text(), /January 2027/);
     const search = await fetch(`${base}/?q=biotechnologii`);
-    assert.match(await search.text(), /Brak wydarzeń|Nie ma teraz/);
+    assert.match(await search.text(), /No events/);
   } finally {
     app.close();
   }

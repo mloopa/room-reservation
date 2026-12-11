@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   clearLoginFailures,
   createSession,
@@ -47,6 +47,7 @@ import { inspectImage, parseCategoryFields, parseEventFields } from "./validate.
 const FAR_FUTURE = "9999-12-31T00:00:00.000Z";
 const BODY_LIMIT = 3 * 1024 * 1024;
 const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+const MARK_PATH = join(dirname(fileURLToPath(import.meta.url)), "../public/mark.png");
 
 function tokensEqual(leftValue, rightValue) {
   const left = Buffer.from(String(leftValue || ""));
@@ -142,7 +143,7 @@ function filtersFrom(url, categoryRows, now) {
   const monthNumber = monthMatch ? Number(monthMatch[2]) : 0;
   const month = monthMatch && monthNumber >= 1 && monthNumber <= 12 ? monthValue : defaultMonth;
   const [year, monthIndex] = month.split("-").map(Number);
-  const view = url.searchParams.get("view") === "month" ? "month" : "list";
+  const view = url.searchParams.get("view") === "list" ? "list" : "month";
   const fromValue = url.searchParams.get("from") || "";
   const toValue = url.searchParams.get("to") || "";
   const from = parseDay(fromValue) ? fromValue : "";
@@ -205,8 +206,12 @@ export async function start(options = {}) {
     const cookies = readCookies(req);
     const session = readSession(db, cookies.wtk_session || "");
     const method = req.method || "GET";
+    if (method === "GET" && path === "/mark.png") {
+      send(res, 200, readFileSync(MARK_PATH), { "content-type": "image/png", "cache-control": "public, max-age=86400" });
+      return;
+    }
     if (method === "POST" && crossSite(req)) {
-      send(res, 403, renderMessage("Żądanie odrzucone", "Odśwież stronę i spróbuj ponownie."));
+      send(res, 403, renderMessage("Request rejected", "Refresh the page and try again."));
       return;
     }
 
@@ -223,7 +228,7 @@ export async function start(options = {}) {
     if (method === "GET" && eventPage) {
       const event = publishedBySlug(db, eventPage[1]);
       if (!event) {
-        send(res, 404, renderMessage("Nie znaleziono wydarzenia", "To wydarzenie nie jest opublikowane."));
+        send(res, 404, renderMessage("Event not found", "This event is not published."));
         return;
       }
       const origin = baseUrl || `${secure ? "https" : "http"}://${req.headers.host}`;
@@ -235,7 +240,7 @@ export async function start(options = {}) {
     if (method === "GET" && icsPage) {
       const event = publishedBySlug(db, icsPage[1]);
       if (!event) {
-        send(res, 404, "Nie znaleziono wydarzenia.\n", { "content-type": "text/plain; charset=utf-8" });
+        send(res, 404, "Event not found.\n", { "content-type": "text/plain; charset=utf-8" });
         return;
       }
       const origin = baseUrl || `${secure ? "https" : "http"}://${req.headers.host}`;
@@ -250,7 +255,7 @@ export async function start(options = {}) {
     const imagePage = /^\/grafiki\/([a-f0-9]{32}\.(?:png|jpg|webp))$/.exec(path);
     if (method === "GET" && imagePage) {
       if (!publishedImage(db, imagePage[1])) {
-        send(res, 404, renderMessage("Nie znaleziono grafiki", "Ta grafika nie jest publiczna."));
+        send(res, 404, renderMessage("Image not found", "This image is not public."));
         return;
       }
       sendFile(res, uploads, imagePage[1]);
@@ -285,7 +290,7 @@ export async function start(options = {}) {
       const fields = parseUrlEncoded(await readBody(req));
       if (!tokensEqual(cookies.wtk_login, fields.csrf)) {
         const csrf = newLoginCsrf();
-        send(res, 403, renderLogin({ error: "Odśwież stronę i zaloguj się ponownie.", csrf }), {
+        send(res, 403, renderLogin({ error: "Refresh the page and sign in again.", csrf }), {
           "set-cookie": cookie("wtk_login", csrf, { secure, maxAge: 3600 }),
         });
         return;
@@ -295,14 +300,14 @@ export async function start(options = {}) {
         loginBlocked(db, keys.socket, keys.forwarded ? 40 : 8) ||
         (keys.forwarded && loginBlocked(db, keys.forwarded, 8));
       if (blocked) {
-        send(res, 429, renderLogin({ error: "Zbyt wiele prób. Spróbuj ponownie później.", csrf: cookies.wtk_login }));
+        send(res, 429, renderLogin({ error: "Too many attempts. Try again later.", csrf: cookies.wtk_login }));
         return;
       }
       const adminId = verifyAdmin(db, fields.username, fields.password);
       if (!adminId) {
         noteLoginFailure(db, keys.socket);
         if (keys.forwarded) noteLoginFailure(db, keys.forwarded);
-        send(res, 401, renderLogin({ error: "Nieprawidłowa nazwa lub hasło.", csrf: cookies.wtk_login }));
+        send(res, 401, renderLogin({ error: "Unknown account or password.", csrf: cookies.wtk_login }));
         return;
       }
       clearLoginFailures(db, keys.socket);
@@ -317,7 +322,7 @@ export async function start(options = {}) {
 
     if (path === "/admin/logout" && method === "POST") {
       if (!session || !csrfMatches(session, parseUrlEncoded(await readBody(req)).csrf)) {
-        send(res, 403, renderMessage("Żądanie odrzucone", "Odśwież stronę i spróbuj ponownie."));
+        send(res, 403, renderMessage("Request rejected", "Refresh the page and try again."));
         return;
       }
       destroySession(db, cookies.wtk_session);
@@ -344,7 +349,7 @@ export async function start(options = {}) {
     if (adminEvent && method === "GET") {
       const event = eventById(db, adminEvent[1]);
       if (!event) {
-        send(res, 404, renderMessage("Nie znaleziono wydarzenia", "To wydarzenie nie istnieje."));
+        send(res, 404, renderMessage("Event not found", "This event does not exist."));
         return;
       }
       send(
@@ -362,7 +367,7 @@ export async function start(options = {}) {
     if (adminEvent && method === "POST") {
       const event = eventById(db, adminEvent[1]);
       if (!event) {
-        send(res, 404, renderMessage("Nie znaleziono wydarzenia", "To wydarzenie nie istnieje."));
+        send(res, 404, renderMessage("Event not found", "This event does not exist."));
         return;
       }
       await saveEvent(req, res, event, session);
@@ -375,12 +380,12 @@ export async function start(options = {}) {
       const id = (publish || withdraw)[1];
       const fields = parseUrlEncoded(await readBody(req));
       if (!csrfMatches(session, fields.csrf)) {
-        send(res, 403, renderMessage("Żądanie odrzucone", "Odśwież stronę i spróbuj ponownie."));
+        send(res, 403, renderMessage("Request rejected", "Refresh the page and try again."));
         return;
       }
       const event = eventById(db, id);
       if (!event) {
-        send(res, 404, renderMessage("Nie znaleziono wydarzenia", "To wydarzenie nie istnieje."));
+        send(res, 404, renderMessage("Event not found", "This event does not exist."));
         return;
       }
       setStatus(db, id, publish ? "published" : "withdrawn");
@@ -392,7 +397,7 @@ export async function start(options = {}) {
     if (remove && method === "GET") {
       const event = eventById(db, remove[1]);
       if (!event) {
-        send(res, 404, renderMessage("Nie znaleziono wydarzenia", "To wydarzenie nie istnieje."));
+        send(res, 404, renderMessage("Event not found", "This event does not exist."));
         return;
       }
       send(res, 200, renderDelete(event, session.csrf));
@@ -401,12 +406,12 @@ export async function start(options = {}) {
     if (remove && method === "POST") {
       const fields = parseUrlEncoded(await readBody(req));
       if (!csrfMatches(session, fields.csrf)) {
-        send(res, 403, renderMessage("Żądanie odrzucone", "Odśwież stronę i spróbuj ponownie."));
+        send(res, 403, renderMessage("Request rejected", "Refresh the page and try again."));
         return;
       }
       const event = eventById(db, remove[1]);
       if (!event) {
-        send(res, 404, renderMessage("Nie znaleziono wydarzenia", "To wydarzenie nie istnieje."));
+        send(res, 404, renderMessage("Event not found", "This event does not exist."));
         return;
       }
       deleteEvent(db, event.id);
@@ -427,7 +432,7 @@ export async function start(options = {}) {
     if (categoryPost && method === "POST") {
       const fields = parseUrlEncoded(await readBody(req));
       if (!csrfMatches(session, fields.csrf)) {
-        send(res, 403, renderMessage("Żądanie odrzucone", "Odśwież stronę i spróbuj ponownie."));
+        send(res, 403, renderMessage("Request rejected", "Refresh the page and try again."));
         return;
       }
       const parsed = parseCategoryFields(fields);
@@ -435,7 +440,7 @@ export async function start(options = {}) {
         send(
           res,
           400,
-          renderCategories(categories(db), "", { form: "Nie udało się zapisać kategorii." }, session.csrf),
+          renderCategories(categories(db), "", { form: "Could not save the category." }, session.csrf),
         );
         return;
       }
@@ -446,14 +451,14 @@ export async function start(options = {}) {
     const adminImage = /^\/admin\/grafiki\/([a-f0-9]{32}\.(?:png|jpg|webp))$/.exec(path);
     if (adminImage && method === "GET") {
       if (!anyImage(db, adminImage[1])) {
-        send(res, 404, renderMessage("Nie znaleziono grafiki", "Ta grafika nie istnieje."));
+        send(res, 404, renderMessage("Image not found", "This image does not exist."));
         return;
       }
       sendFile(res, uploads, adminImage[1]);
       return;
     }
 
-    send(res, 404, renderMessage("Nie znaleziono strony", "Ten adres nie istnieje."));
+    send(res, 404, renderMessage("Page not found", "This address does not exist."));
   }
 
   async function saveEvent(req, res, existing, session) {
@@ -462,14 +467,14 @@ export async function start(options = {}) {
       body = await readBody(req);
     } catch (error) {
       if (error.status === 413) {
-        send(res, 413, renderMessage("Plik jest za duży", "Grafika może mieć najwyżej 2 MB."));
+        send(res, 413, renderMessage("File is too large", "An image can be at most 2 MB."));
         return;
       }
       throw error;
     }
     const parsed = parseMultipart(body, req.headers["content-type"] || "");
     if (!parsed || !csrfMatches(session, parsed.fields.csrf)) {
-      send(res, 403, renderMessage("Żądanie odrzucone", "Odśwież stronę i spróbuj ponownie."));
+      send(res, 403, renderMessage("Request rejected", "Refresh the page and try again."));
       return;
     }
     const categoryRows = categories(db);
@@ -477,7 +482,7 @@ export async function start(options = {}) {
     const image = inspectImage(parsed.files.image);
     if (!image.ok) result.errors.image = image.error;
     else if (image.image && !result.ok) {
-      result.errors.image = "Nie zapisano grafiki, bo formularz zawiera błędy. Wybierz plik ponownie.";
+      result.errors.image = "The image was not saved because the form has errors. Choose the file again.";
     }
     if (!result.ok || !image.ok) {
       send(
@@ -530,7 +535,7 @@ export async function start(options = {}) {
   function sendFile(res, directory, name) {
     const path = safeUpload(directory, name);
     if (!path || !existsSync(path)) {
-      send(res, 404, renderMessage("Nie znaleziono grafiki", "Ta grafika nie istnieje."));
+      send(res, 404, renderMessage("Image not found", "This image does not exist."));
       return;
     }
     const ext = name.slice(name.lastIndexOf(".") + 1);
@@ -545,7 +550,7 @@ export async function start(options = {}) {
     handle(req, res).catch((error) => {
       console.error(error instanceof Error ? error.message : "request failed");
       if (!res.headersSent) {
-        send(res, 500, renderMessage("Błąd serwera", "Spróbuj ponownie za chwilę."));
+        send(res, 500, renderMessage("Server error", "Try again in a moment."));
       }
     });
   });
@@ -574,7 +579,7 @@ const invoked = process.argv[1] && import.meta.url === pathToFileURL(process.arg
 if (invoked) {
   start()
     .then((app) => {
-      console.log(`Kalendarz wydarzeń słucha na porcie ${app.port}`);
+      console.log(`Event calendar listening on port ${app.port}`);
     })
     .catch((error) => {
       console.error(error instanceof Error ? error.message : "start failed");

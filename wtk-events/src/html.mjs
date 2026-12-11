@@ -10,14 +10,15 @@ export function esc(value) {
 
 const CSS = `
 :root {
-  --ink: #17211c;
-  --navy: #0e2a47;
-  --green: #0c6b45;
-  --line: #d5dbd6;
-  --paper: #f4f3ef;
-  --quiet: #3d4a43;
+  --ink: #1a2332;
+  --navy: #122359;
+  --orange: #d6590c;
+  --ice: #e7f4fc;
+  --line: #d5dee8;
+  --paper: #f3f6fa;
+  --quiet: #3e4c63;
   --danger: #8d1d1d;
-  --today: #e7f2ec;
+  --today: #e7f4fc;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -25,11 +26,11 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 16px/1.5 "Segoe UI", "Liberation Sans", sans-serif;
+  font: 16px/1.45 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
 a { color: var(--navy); }
-a:hover { color: var(--green); }
-:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+a:hover { color: var(--orange); }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 .skip {
   position: absolute;
   left: 12px;
@@ -39,17 +40,16 @@ a:hover { color: var(--green); }
 }
 .skip:focus { position: static; display: block; width: fit-content; margin: 8px auto; }
 .wrap { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
-.site {
-  background: var(--navy);
-  color: white;
-}
+.site { background: var(--navy); color: white; }
+.accent { height: 4px; background: var(--orange); }
 .site a { color: white; text-decoration: none; }
-.site-inner { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; padding: 22px 0 18px; }
-.eyebrow { margin: 0; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; color: #d5e4dc; }
-.site-title { margin: 2px 0 0; font-size: 28px; line-height: 1.2; font-weight: 650; }
+.site-inner { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; padding: 14px 0; }
+.brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.brand img { height: 52px; width: auto; }
+.site-title { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; }
 .site nav a { text-decoration: underline; text-underline-offset: 3px; }
 main { padding: 22px 0 48px; }
-h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0; font-weight: 700; }
 h2 { font-size: 22px; margin: 28px 0 10px; }
 .toolbar, .switch, .filters, .meta, .actions, .row, .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .toolbar { justify-content: space-between; margin: 8px 0 16px; }
@@ -66,9 +66,12 @@ h2 { font-size: 22px; margin: 28px 0 10px; }
   font: inherit;
   cursor: pointer;
 }
-.switch a[aria-current="page"], button, .button.primary { background: var(--navy); color: white; }
+.switch a[aria-current="page"], button, .button.primary { background: var(--navy); color: white; border-color: var(--navy); }
+button.secondary, a.button.secondary { background: white; color: var(--navy); }
 .button.danger { background: var(--danger); border-color: var(--danger); color: white; }
-button:hover, .button:hover, .switch a:hover { filter: brightness(1.08); }
+button:hover, .button.primary:hover, .switch a[aria-current="page"]:hover { background: #1c326e; }
+a.button.secondary:hover, button.secondary:hover, .switch a:hover { background: var(--ice); color: var(--navy); }
+.button.danger:hover { background: #741616; }
 .search { display: flex; gap: 8px; flex: 1 1 280px; }
 .search input { flex: 1; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--quiet); }
@@ -76,7 +79,7 @@ input, select, textarea {
   font: inherit;
   color: var(--ink);
   background: white;
-  border: 1px solid #8d9992;
+  border: 1px solid #8aa0b8;
   padding: 8px 10px;
   min-height: 44px;
   width: 100%;
@@ -115,7 +118,7 @@ legend { font-size: 14px; color: var(--quiet); }
 .empty { background: white; border: 1px solid var(--line); padding: 20px; }
 .month { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }
 .month th, .month td { border: 1px solid var(--line); vertical-align: top; padding: 4px; }
-.month th { text-align: left; font-weight: 650; background: #eef2ef; }
+.month th { text-align: left; font-weight: 650; background: #e8eef6; color: var(--navy); }
 .month td { height: 8.4rem; }
 .month td.today { background: var(--today); }
 .month .num { display: inline-block; min-width: 1.5rem; font-weight: 650; text-decoration: none; }
@@ -153,11 +156,12 @@ legend { font-size: 14px; color: var(--quiet); }
 @media (max-width: 720px) {
   .wrap { width: min(100% - 24px, 1080px); }
   h1 { font-size: 26px; }
-  .site-title { font-size: 24px; }
   .grid, .facts { grid-template-columns: 1fr; }
   .month td { height: auto; min-height: 2.4rem; }
   .month .event, .month .more { display: none; }
-  .mark { display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 2px; border-radius: 50%; background: var(--green); vertical-align: middle; }
+  .brand img { height: 40px; }
+  .site-title { font-size: 18px; }
+  .mark { display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 2px; border-radius: 50%; background: var(--orange); vertical-align: middle; }
   .month-agenda { display: block; }
   .search { flex-basis: 100%; }
 }
@@ -165,7 +169,7 @@ legend { font-size: 14px; color: var(--quiet); }
 
 export function layout({ title, body, admin = false }) {
   return `<!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -173,18 +177,19 @@ export function layout({ title, body, admin = false }) {
   <style>${CSS}</style>
 </head>
 <body>
-  <a class="skip" href="#tresc">Przejdź do treści</a>
+  <a class="skip" href="#content">Skip to content</a>
   <header class="site">
     <div class="wrap site-inner">
-      <div>
-        <p class="eyebrow">Wydział Technologii Kosmicznych AGH</p>
-        <p class="site-title"><a href="${admin ? "/admin" : "/"}">${admin ? "Panel kalendarza" : "Kalendarz wydarzeń"}</a></p>
-      </div>
-      <nav>${admin ? '<a href="/">Kalendarz publiczny</a>' : '<a href="/admin">Panel</a>'}</nav>
+      <a class="brand" href="${admin ? "/admin" : "/"}">
+        <img src="/mark.png" alt="Faculty of Space Technologies, AGH University of Krakow" width="597" height="230">
+        <p class="site-title">${admin ? "Calendar desk" : "Event calendar"}</p>
+      </a>
+      <nav>${admin ? '<a href="/">Public calendar</a>' : '<a href="/admin">Admin</a>'}</nav>
     </div>
   </header>
-  <main id="tresc" class="wrap">${body}</main>
-  <footer class="wrap footer">Wydział Technologii Kosmicznych AGH. Kalendarz pokazuje wydarzenia organizowane lub współorganizowane przez Wydział.</footer>
+  <div class="accent"></div>
+  <main id="content" class="wrap">${body}</main>
+  <footer class="wrap footer">Faculty of Space Technologies, AGH University of Krakow. Events organised or co-organised by the Faculty.</footer>
 </body>
 </html>`;
 }

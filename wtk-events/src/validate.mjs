@@ -53,32 +53,32 @@ export function parseEventFields(fields, categories) {
   const starts = parseMoment(fields.start_date, fields.start_time);
   const ends = parseMoment(fields.end_date, fields.end_time);
 
-  if (title.length < 2) errors.title = "Podaj tytuł.";
-  if (!categoryId) errors.category_id = "Wybierz kategorię.";
+  if (title.length < 2) errors.title = "Enter a title.";
+  if (!categoryId) errors.category_id = "Choose a category.";
   if (!fields.start_date || !fields.start_time || !starts) {
-    errors.start = "Podaj prawidłową datę i godzinę rozpoczęcia (czas warszawski).";
+    errors.start = "Enter a valid start date and time (Warsaw time).";
   }
   if (!fields.end_date || !fields.end_time || !ends) {
-    errors.end = "Podaj prawidłową datę i godzinę zakończenia (czas warszawski).";
+    errors.end = "Enter a valid end date and time (Warsaw time).";
   }
   if (starts && ends && ends.getTime() <= starts.getTime()) {
-    errors.end = "Zakończenie musi być późniejsze niż rozpoczęcie.";
+    errors.end = "The end must be after the start.";
   }
   if (starts && ends && ends.getTime() - starts.getTime() > 366 * 24 * 3_600_000) {
-    errors.end = "Wydarzenie nie może trwać dłużej niż rok.";
+    errors.end = "An event cannot last longer than a year.";
   }
-  if (!format) errors.format = "Wybierz formę wydarzenia.";
-  if (!audience) errors.audience = "Wybierz grupę docelową.";
+  if (!format) errors.format = "Choose how the event takes place.";
+  if (!audience) errors.audience = "Choose an audience.";
   if ((format === "stationary" || format === "hybrid") && location.length < 2) {
-    errors.location = "Podaj lokalizację wydarzenia stacjonarnego lub hybrydowego.";
+    errors.location = "Enter a location for an in-person or hybrid event.";
   }
-  if (!organizer || organizer.length < 2) errors.organizer = "Podaj organizatora.";
-  if (description.length < 2) errors.description = "Podaj opis.";
-  if (onlineUrl === null) errors.online_url = "Adres spotkania musi zaczynać się od http:// lub https://.";
+  if (!organizer || organizer.length < 2) errors.organizer = "Enter an organiser.";
+  if (description.length < 2) errors.description = "Enter a description.";
+  if (onlineUrl === null) errors.online_url = "A meeting link must start with http:// or https://.";
   if (registrationUrl === null) {
-    errors.registration_url = "Adres rejestracji musi zaczynać się od http:// lub https://.";
+    errors.registration_url = "A registration link must start with http:// or https://.";
   }
-  if (eventUrl === null) errors.event_url = "Adres strony musi zaczynać się od http:// lub https://.";
+  if (eventUrl === null) errors.event_url = "A website link must start with http:// or https://.";
 
   return {
     ok: Object.keys(errors).length === 0,
@@ -105,8 +105,8 @@ export function parseCategoryFields(fields) {
   const errors = {};
   const name = clean(fields.name, 80);
   const color = String(fields.color ?? "").trim();
-  if (name.length < 2) errors.name = "Podaj nazwę kategorii.";
-  if (!COLOR.test(color)) errors.color = "Podaj kolor w postaci #RRGGBB.";
+  if (name.length < 2) errors.name = "Enter a category name.";
+  if (!COLOR.test(color)) errors.color = "Enter a colour as #RRGGBB.";
   return { ok: Object.keys(errors).length === 0, errors, value: { name, color: color.toLowerCase() } };
 }
 
@@ -116,7 +116,7 @@ const JPEG = [0xff, 0xd8, 0xff];
 export function inspectImage(file) {
   if (!file || !file.filename) return { ok: true, image: null };
   if (file.data.length > 2 * 1024 * 1024) {
-    return { ok: false, error: "Grafika może mieć najwyżej 2 MB." };
+    return { ok: false, error: "An image can be at most 2 MB." };
   }
   const bytes = file.data;
   let ext = "";
@@ -129,6 +129,6 @@ export function inspectImage(file) {
   ) {
     ext = "webp";
   }
-  if (!ext) return { ok: false, error: "Grafika musi być plikiem JPG, PNG albo WEBP." };
+  if (!ext) return { ok: false, error: "The image must be a JPG, PNG, or WEBP file." };
   return { ok: true, image: { ext, data: bytes } };
 }

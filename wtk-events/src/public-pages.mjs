@@ -15,21 +15,19 @@ import {
 export function homeQuery(filters, overrides = {}) {
   const data = { ...filters, ...overrides };
   const params = new URLSearchParams();
-  if (data.view === "month") {
-    params.set("view", "month");
-    if (data.month) params.set("month", data.month);
-  }
+  const view = overrides.day ? "list" : data.view === "list" ? "list" : "month";
+  params.set("view", view);
+  if (view === "month" && data.month) params.set("month", data.month);
   if (data.q) params.set("q", data.q);
   for (const category of data.categories || []) params.append("category", category);
   if (data.format) params.set("format", data.format);
   if (data.audience) params.set("audience", data.audience);
-  if (data.from && !overrides.day) params.set("from", data.from);
-  if (data.to && !overrides.day) params.set("to", data.to);
   if (overrides.day) {
     params.set("from", overrides.day);
     params.set("to", overrides.day);
-    params.delete("view");
-    params.delete("month");
+  } else {
+    if (data.from) params.set("from", data.from);
+    if (data.to) params.set("to", data.to);
   }
   const text = params.toString();
   return text ? `/?${text}` : "/";
@@ -53,35 +51,39 @@ function filterForm(filters, categories) {
     Object.entries(map)
       .map(([value, label]) => `<option value="${value}"${selected === value ? " selected" : ""}>${esc(label)}</option>`)
       .join("");
+  const viewFields =
+    filters.view === "list"
+      ? `<input type="hidden" name="view" value="list">`
+      : `<input type="hidden" name="view" value="month"><input type="hidden" name="month" value="${esc(filters.month)}">`;
   return `<form class="filters" method="get" action="/">
-    ${filters.view === "month" ? `<input type="hidden" name="view" value="month"><input type="hidden" name="month" value="${esc(filters.month)}">` : ""}
-    <label class="search">Szukaj
-      <input name="q" value="${esc(filters.q)}" maxlength="120" placeholder="Tytuł lub opis">
+    ${viewFields}
+    <label class="search">Search
+      <input name="q" value="${esc(filters.q)}" maxlength="120" placeholder="Title or description">
     </label>
-    <label>Od
+    <label>From
       <input type="date" name="from" value="${esc(filters.from)}">
     </label>
-    <label>Do
+    <label>To
       <input type="date" name="to" value="${esc(filters.to)}">
     </label>
-    <label>Forma
+    <label>Format
       <select name="format">
-        <option value="">Wszystkie</option>
+        <option value="">All</option>
         ${option(FORMAT_LABELS, filters.format)}
       </select>
     </label>
-    <label>Grupa
+    <label>Audience
       <select name="audience">
-        <option value="">Wszystkie</option>
+        <option value="">All</option>
         ${option(AUDIENCE_LABELS, filters.audience)}
       </select>
     </label>
     <fieldset class="span-2">
-      <legend>Kategorie</legend>
+      <legend>Categories</legend>
       <div class="checks">${checks}</div>
     </fieldset>
-    <button type="submit">Filtruj</button>
-    <a class="button secondary" href="${esc(homeQuery({ categories: [] }, { view: filters.view, month: filters.month }))}">Wyczyść filtry</a>
+    <button type="submit">Apply</button>
+    <a class="button secondary" href="${esc(homeQuery({ categories: [] }, { view: filters.view, month: filters.month }))}">Clear filters</a>
   </form>`;
 }
 
@@ -89,7 +91,7 @@ function eventCard(event, now) {
   const when = formatWhen(event.starts_at, event.ends_at);
   const ongoing = Date.parse(event.starts_at) <= now && Date.parse(event.ends_at) > now;
   return `<li class="event-card">
-    <p class="when"><time datetime="${esc(event.starts_at)}">${esc(when.full)}</time>${ongoing ? ' <span class="badge">Trwa</span>' : ""}</p>
+    <p class="when"><time datetime="${esc(event.starts_at)}">${esc(when.full)}</time>${ongoing ? ' <span class="badge">Now</span>' : ""}</p>
     <h2><a href="/wydarzenia/${esc(event.slug)}">${esc(event.title)}</a></h2>
     <p class="meta">
       ${chip(event.category_name, event.category_color)}
@@ -100,27 +102,28 @@ function eventCard(event, now) {
 }
 
 export function renderHome({ filters, categories, events, now }) {
-  const listHref = homeQuery(filters, { view: "list", month: "" });
+  const listHref = homeQuery(filters, { view: "list" });
   const monthHref = homeQuery(filters, { view: "month", month: filters.month });
+  const [yearText, monthText] = filters.month.split("-");
+  const heading =
+    filters.view === "month" ? monthLabel(Number(yearText), Number(monthText)) : "Upcoming events";
   const body = `
     <div class="toolbar">
-      <h1>${filters.view === "month" ? "Miesiąc" : "Nadchodzące wydarzenia"}</h1>
-      <div class="switch" role="tablist" aria-label="Widok kalendarza">
-        <a role="tab" href="${esc(listHref)}" ${filters.view === "list" ? 'aria-current="page"' : ""}>Lista</a>
-        <a role="tab" href="${esc(monthHref)}" ${filters.view === "month" ? 'aria-current="page"' : ""}>Miesiąc</a>
+      <h1>${esc(heading)}</h1>
+      <div class="switch" role="tablist" aria-label="Calendar view">
+        <a role="tab" href="${esc(monthHref)}" ${filters.view === "month" ? 'aria-current="page"' : ""}>Calendar</a>
+        <a role="tab" href="${esc(listHref)}" ${filters.view === "list" ? 'aria-current="page"' : ""}>List</a>
       </div>
     </div>
+    <div class="board">${filters.view === "month" ? monthView(filters, events, now) : listView(filters, events, now)}</div>
     ${filterForm(filters, categories)}
-    ${filters.view === "month" ? monthView(filters, events, now) : listView(filters, events, now)}
   `;
-  return layout({ title: "Kalendarz wydarzeń — WTK AGH", body });
+  return layout({ title: "Event calendar — Faculty of Space Technologies", body });
 }
 
 function listView(filters, events, now) {
   if (events.length === 0) {
-    const message = filtersActive(filters)
-      ? "Brak wydarzeń spełniających te kryteria."
-      : "Nie ma teraz nadchodzących wydarzeń.";
+    const message = filtersActive(filters) ? "No events match these filters." : "No upcoming events.";
     return `<p class="empty" role="status">${message}</p>`;
   }
   return `<ol class="event-list">${events.map((event) => eventCard(event, now)).join("")}</ol>`;
@@ -161,7 +164,7 @@ function monthView(filters, events, now) {
             .join("");
           const more =
             extra > 0
-              ? `<a class="more" href="${esc(homeQuery(filters, { day: date }))}">Jeszcze ${extra}</a>`
+              ? `<a class="more" href="${esc(homeQuery(filters, { day: date }))}">${extra} more</a>`
               : "";
           const todayCell = today.year === year && today.month === month && today.day === day ? "today" : "";
           const mark = links ? `<span class="mark" aria-hidden="true"></span>` : "";
@@ -170,13 +173,15 @@ function monthView(filters, events, now) {
         .join("")}</tr>`,
     )
     .join("");
-  const empty = events.length === 0 ? `<p class="empty" role="status">Brak wydarzeń spełniających te kryteria.</p>` : "";
+  const empty =
+    events.length === 0
+      ? `<p class="empty" role="status">${filtersActive(filters) ? "No events match these filters." : "No events this month."}</p>`
+      : "";
   return `<div class="toolbar">
-      <h2>${esc(monthLabel(year, month))}</h2>
       <div class="actions">
-        <a class="button secondary" href="${esc(prevHref)}">Poprzedni miesiąc</a>
-        <a class="button secondary" href="${esc(todayHref)}">Bieżący miesiąc</a>
-        <a class="button secondary" href="${esc(nextHref)}">Następny miesiąc</a>
+        <a class="button secondary" href="${esc(prevHref)}">Previous month</a>
+        <a class="button secondary" href="${esc(todayHref)}">This month</a>
+        <a class="button secondary" href="${esc(nextHref)}">Next month</a>
       </div>
     </div>
     <table class="month">
@@ -202,47 +207,47 @@ export function renderEvent(event, pageUrl, now) {
     ? `<img class="hero-image" src="/grafiki/${esc(event.image_name)}" alt="${esc(event.title)}">`
     : "";
   const online = event.online_url
-    ? `<dt>Spotkanie online</dt><dd><a href="${esc(event.online_url)}">${esc(event.online_url)}</a></dd>`
+    ? `<dt>Online meeting</dt><dd><a href="${esc(event.online_url)}">${esc(event.online_url)}</a></dd>`
     : "";
   const registration = event.registration_url
-    ? `<dt>Rejestracja</dt><dd><a href="${esc(event.registration_url)}">Strona rejestracji</a></dd>`
+    ? `<dt>Registration</dt><dd><a href="${esc(event.registration_url)}">Registration page</a></dd>`
     : "";
   const site = event.event_url
-    ? `<dt>Strona wydarzenia</dt><dd><a href="${esc(event.event_url)}">Otwórz stronę</a></dd>`
+    ? `<dt>Website</dt><dd><a href="${esc(event.event_url)}">Open website</a></dd>`
     : "";
   const location =
     event.format === "online"
       ? ""
-      : `<dt>Lokalizacja</dt><dd>${esc(event.location)}</dd>`;
+      : `<dt>Location</dt><dd>${esc(event.location)}</dd>`;
   const body = `
-    <p><a href="/">Wróć do kalendarza</a></p>
+    <p><a href="/">Back to the calendar</a></p>
     ${image}
-    <p class="meta">${chip(event.category_name, event.category_color)}${ongoing ? ' <span class="badge">Trwa</span>' : ""}</p>
+    <p class="meta">${chip(event.category_name, event.category_color)}${ongoing ? ' <span class="badge">Now</span>' : ""}</p>
     <h1>${esc(event.title)}</h1>
     <dl class="facts">
       ${when.sameDay
-        ? `<dt>Data</dt><dd>${esc(when.date)}</dd><dt>Godziny</dt><dd>${esc(when.time)} <span class="when">czas warszawski</span></dd>`
-        : `<dt>Rozpoczęcie</dt><dd>${esc(when.date)} <span class="when">czas warszawski</span></dd><dt>Zakończenie</dt><dd>${esc(when.time)} <span class="when">czas warszawski</span></dd>`}
-      <dt>Forma</dt><dd>${esc(FORMAT_LABELS[event.format])}</dd>
-      <dt>Dla kogo</dt><dd>${esc(AUDIENCE_LABELS[event.audience])}</dd>
-      <dt>Organizator</dt><dd>${esc(event.organizer)}</dd>
+        ? `<dt>Date</dt><dd>${esc(when.date)}</dd><dt>Time</dt><dd>${esc(when.time)} <span class="when">Warsaw time</span></dd>`
+        : `<dt>Starts</dt><dd>${esc(when.date)} <span class="when">Warsaw time</span></dd><dt>Ends</dt><dd>${esc(when.time)} <span class="when">Warsaw time</span></dd>`}
+      <dt>Format</dt><dd>${esc(FORMAT_LABELS[event.format])}</dd>
+      <dt>Audience</dt><dd>${esc(AUDIENCE_LABELS[event.audience])}</dd>
+      <dt>Organiser</dt><dd>${esc(event.organizer)}</dd>
       ${location}
       ${online}
       ${registration}
       ${site}
     </dl>
     <div class="prose">${esc(event.description)}</div>
-    <h2>Dodaj do kalendarza</h2>
+    <h2>Add to your calendar</h2>
     <div class="actions">
-      <a class="button primary" href="${esc(google)}">Dodaj do Google Calendar</a>
-      <a class="button primary" href="${esc(outlook)}">Dodaj do Outlook / Teams</a>
-      <a class="button secondary" href="/wydarzenia/${esc(event.slug)}/wydarzenie.ics">Pobierz plik .ics</a>
+      <a class="button primary" href="${esc(google)}">Add to Google Calendar</a>
+      <a class="button primary" href="${esc(outlook)}">Add to Outlook</a>
+      <a class="button secondary" href="/wydarzenia/${esc(event.slug)}/wydarzenie.ics">Download .ics</a>
     </div>
-    <p class="when">Outlook otwiera formularz kalendarza Microsoft 365. Teams korzysta z tego samego kalendarza. Plik .ics działa w innych programach.</p>
+    <p class="when">Outlook opens a Microsoft 365 calendar form. Teams uses that same calendar. The .ics file works in other calendar apps.</p>
   `;
-  return layout({ title: `${event.title} — Kalendarz wydarzeń WTK`, body });
+  return layout({ title: `${event.title} — Event calendar`, body });
 }
 
 export function renderMessage(title, message) {
-  return layout({ title, body: `<h1>${esc(title)}</h1><p>${esc(message)}</p><p><a href="/">Wróć do kalendarza</a></p>` });
+  return layout({ title, body: `<h1>${esc(title)}</h1><p>${esc(message)}</p><p><a href="/">Back to the calendar</a></p>` });
 }

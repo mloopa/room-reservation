@@ -6,7 +6,7 @@ const dataDir = process.env.DATA_DIR;
 const destRoot = process.argv[2];
 
 if (!dataDir || !destRoot || destRoot.includes("'")) {
-  console.error("Użycie: DATA_DIR=/var/lib/wtk-events node scripts/backup.mjs /var/backups/wtk-events");
+  console.error("Usage: DATA_DIR=/var/lib/wtk-events node scripts/backup.mjs /var/backups/wtk-events");
   process.exit(1);
 }
 

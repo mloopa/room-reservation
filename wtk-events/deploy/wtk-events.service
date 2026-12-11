@@ -1,5 +1,5 @@
 [Unit]
-Description=Kalendarz wydarzeń WTK
+Description=Faculty of Space Technologies event calendar
 After=network.target
 
 [Service]

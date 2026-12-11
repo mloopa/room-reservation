@@ -6,16 +6,16 @@ const username = process.env.WTK_ADMIN_USER || "";
 const password = process.env.WTK_ADMIN_PASSWORD || "";
 
 if (!dataDir) {
-  console.error("Ustaw DATA_DIR na katalog bazy.");
+  console.error("Set DATA_DIR to the database directory.");
   process.exit(1);
 }
 
 const db = openDatabase(dataDir);
 try {
   createAdmin(db, username, password);
-  console.log(`Zapisano konto ${username.trim().toLowerCase()}.`);
+  console.log(`Saved account ${username.trim().toLowerCase()}.`);
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "Nie udało się zapisać konta.");
+  console.error(error instanceof Error ? error.message : "Could not save the account.");
   process.exit(1);
 } finally {
   db.close();
