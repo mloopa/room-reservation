@@ -1,6 +1,6 @@
 import { AUDIENCE_LABELS, FORMAT_LABELS, placeLabel } from "./labels.mjs";
 import { chip, esc, layout } from "./html.mjs";
-import { googleCalendarUrl, outlookCalendarUrl } from "./calendar.mjs";
+import { feedUrls, googleCalendarUrl, outlookCalendarUrl } from "./calendar.mjs";
 import {
   eventCoversDay,
   formatWhen,
@@ -87,7 +87,7 @@ function filterForm(filters, categories) {
   </form>`;
 }
 
-function eventCard(event, now) {
+function eventCard(event, now, origin) {
   const when = formatWhen(event.starts_at, event.ends_at);
   const ongoing = Date.parse(event.starts_at) <= now && Date.parse(event.ends_at) > now;
   return `<li class="event-card">
@@ -98,10 +98,32 @@ function eventCard(event, now) {
       <span>${esc(FORMAT_LABELS[event.format] || event.format)}</span>
       <span>${esc(placeLabel(event))}</span>
     </p>
+    ${eventActions(event, origin)}
   </li>`;
 }
 
-export function renderHome({ filters, categories, events, now }) {
+export function subscribeBar(origin) {
+  const feeds = feedUrls(origin);
+  return `<div class="subscribe">
+    <span>Add this calendar</span>
+    <a href="${esc(feeds.googleUrl)}">Add to Google Calendar</a>
+    <a href="${esc(feeds.webcalUrl)}">Add to iCal</a>
+    <a href="/calendar.ics">Download .ics</a>
+  </div>`;
+}
+
+function eventActions(event, origin) {
+  const pageUrl = `${origin}/wydarzenia/${event.slug}`;
+  const google = googleCalendarUrl(event, pageUrl);
+  const links = [
+    [esc(google), "Add to Google Calendar"],
+    [`/wydarzenia/${esc(event.slug)}/ical`, "Add to iCal"],
+    [`/wydarzenia/${esc(event.slug)}/wydarzenie.ics`, "Download .ics"],
+  ];
+  return `<div class="add-cal">${links.map(([href, label]) => `<a href="${href}">${label}</a>`).join("")}</div>`;
+}
+
+export function renderHome({ filters, categories, events, now, origin }) {
   const listHref = homeQuery(filters, { view: "list" });
   const monthHref = homeQuery(filters, { view: "month", month: filters.month });
   const [yearText, monthText] = filters.month.split("-");
@@ -115,21 +137,22 @@ export function renderHome({ filters, categories, events, now }) {
         <a role="tab" href="${esc(listHref)}" ${filters.view === "list" ? 'aria-current="page"' : ""}>List</a>
       </div>
     </div>
-    <div class="board">${filters.view === "month" ? monthView(filters, events, now) : listView(filters, events, now)}</div>
+    ${subscribeBar(origin)}
+    <div class="board">${filters.view === "month" ? monthView(filters, events, now, origin) : listView(filters, events, now, origin)}</div>
     ${filterForm(filters, categories)}
   `;
   return layout({ title: "Event calendar — Faculty of Space Technologies", body });
 }
 
-function listView(filters, events, now) {
+function listView(filters, events, now, origin) {
   if (events.length === 0) {
     const message = filtersActive(filters) ? "No events match these filters." : "No upcoming events.";
     return `<p class="empty" role="status">${message}</p>`;
   }
-  return `<ol class="event-list">${events.map((event) => eventCard(event, now)).join("")}</ol>`;
+  return `<ol class="event-list">${events.map((event) => eventCard(event, now, origin)).join("")}</ol>`;
 }
 
-function monthView(filters, events, now) {
+function monthView(filters, events, now, origin) {
   const [yearText, monthText] = filters.month.split("-");
   const year = Number(yearText);
   const month = Number(monthText);
@@ -192,7 +215,7 @@ function monthView(filters, events, now) {
     ${events.length ? `<ul class="month-agenda">${events
       .map((event) => {
         const when = formatWhen(event.starts_at, event.ends_at);
-        return `<li><a href="/wydarzenia/${esc(event.slug)}">${esc(event.title)}</a> <span class="when">${esc(when.full)}</span></li>`;
+        return `<li><a href="/wydarzenia/${esc(event.slug)}">${esc(event.title)}</a> <span class="when">${esc(when.full)}</span>${eventActions(event, origin)}</li>`;
       })
       .join("")}</ul>` : ""}
     ${empty}`;
@@ -240,10 +263,11 @@ export function renderEvent(event, pageUrl, now) {
     <h2>Add to your calendar</h2>
     <div class="actions">
       <a class="button primary" href="${esc(google)}">Add to Google Calendar</a>
+      <a class="button primary" href="/wydarzenia/${esc(event.slug)}/ical">Add to iCal</a>
       <a class="button primary" href="${esc(outlook)}">Add to Outlook</a>
       <a class="button secondary" href="/wydarzenia/${esc(event.slug)}/wydarzenie.ics">Download .ics</a>
     </div>
-    <p class="when">Outlook opens a Microsoft 365 calendar form. Teams uses that same calendar. The .ics file works in other calendar apps.</p>
+    <p class="when">Google and Outlook open a filled-in event form. iCal opens the event in Apple Calendar. The .ics file works in other calendar apps.</p>
   `;
   return layout({ title: `${event.title} — Event calendar`, body });
 }

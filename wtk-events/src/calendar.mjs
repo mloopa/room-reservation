@@ -14,6 +14,16 @@ export function calendarFields(event, pageUrl) {
   return { location, details: lines.join("\n") };
 }
 
+export function feedUrls(origin) {
+  const httpsUrl = `${origin}/calendar.ics`;
+  const webcalUrl = httpsUrl.replace(/^https?:/, "webcal:");
+  return {
+    httpsUrl,
+    webcalUrl,
+    googleUrl: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalUrl)}`,
+  };
+}
+
 export function googleCalendarUrl(event, pageUrl) {
   const { location, details } = calendarFields(event, pageUrl);
   const params = new URLSearchParams({
@@ -87,4 +97,23 @@ export function buildIcs(event, pageUrl) {
     "END:VCALENDAR",
   ];
   return `${lines.map(foldLine).join("\r\n")}\r\n`;
+}
+
+export function buildFeed(events, origin) {
+  const blocks = events.map((event) => {
+    const ics = buildIcs(event, `${origin}/wydarzenia/${event.slug}`);
+    return ics.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/)[0];
+  });
+  const header = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Faculty of Space Technologies AGH//Event calendar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:Faculty of Space Technologies",
+    "X-WR-TIMEZONE:Europe/Warsaw",
+  ]
+    .map(foldLine)
+    .join("\r\n");
+  return `${[header, ...blocks, "END:VCALENDAR"].join("\r\n")}\r\n`;
 }

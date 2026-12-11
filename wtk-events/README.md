@@ -4,6 +4,8 @@ Public calendar for the Faculty of Space Technologies at AGH University of Krako
 
 The public page opens on the month calendar. The interface is in English. Times are stored in UTC and shown in Europe/Warsaw.
 
+Published events can be added to Google Calendar or Apple Calendar (iCal), or saved as an `.ics` file. The same three actions are on the calendar itself: Google subscribes to `webcal://…/calendar.ics`, iCal opens that address, and `/calendar.ics` downloads the file. Drafts and withdrawn events are left out of every link and file.
+
 ## Run locally
 
 Node.js 22 is required.

@@ -144,8 +144,13 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     const hidden = await fetch(`${base}/`);
     const hiddenHtml = await hidden.text();
     assert.equal(hiddenHtml.includes("Space Biotechnology"), false);
+    assert.match(hiddenHtml, /Add to Google Calendar/);
+    assert.match(hiddenHtml, /Add to iCal/);
+    assert.match(hiddenHtml, /webcal:\/\/events\.test\/calendar\.ics/);
     assert.equal((await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology`)).status, 404);
     assert.equal((await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/wydarzenie.ics`)).status, 404);
+    assert.equal((await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/ical`)).status, 404);
+    assert.equal((await (await fetch(`${base}/calendar.ics`)).text()).includes("11111111-1111-4111-8111-111111111111"), false);
 
     const anonymous = await fetch(`${base}/admin/wydarzenia`, { method: "POST", redirect: "manual" });
     assert.equal(anonymous.status, 303);
@@ -241,7 +246,14 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     );
     assert.equal(outlook.searchParams.get("startdt"), "2027-01-15T13:00:00Z");
     assert.equal(outlook.searchParams.get("enddt"), "2027-01-15T14:00:00Z");
-    const ics = unfoldIcs(await (await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/wydarzenie.ics`)).text());
+    const icsResponse = await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/wydarzenie.ics`);
+    const ics = unfoldIcs(await icsResponse.text());
+    const icalResponse = await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/ical`);
+    assert.match(icalResponse.headers.get("content-type"), /text\/calendar/);
+    assert.match(icalResponse.headers.get("content-disposition"), /inline/);
+    const feed = unfoldIcs(await (await fetch(`${base}/calendar.ics`)).text());
+    assert.match(feed, /UID:11111111-1111-4111-8111-111111111111@wtk-events/);
+    assert.match(feed, /DTSTART:20270115T130000Z/);
     assert.match(ics, /DTSTART:20270115T130000Z/);
     assert.match(ics, /LOCATION:AGH University of Krakow/);
     assert.match(ics, /not an announcement/);
@@ -257,6 +269,8 @@ test("szkic jest niewidoczny, a opublikowane wydarzenie da się dodać do kalend
     });
     assert.equal((await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology`)).status, 404);
     assert.equal((await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/wydarzenie.ics`)).status, 404);
+    assert.equal((await fetch(`${base}/wydarzenia/space-seminar-space-biotechnology/ical`)).status, 404);
+    assert.equal((await (await fetch(`${base}/calendar.ics`)).text()).includes("11111111-1111-4111-8111-111111111111"), false);
 
     const deletePage = await fetch(`${base}/admin/wydarzenia/${id}/usun`, { headers: { cookie: cookieHeader(jar) } });
     const deleteCsrf = /name="csrf" value="([^"]+)"/.exec(await deletePage.text())[1];

@@ -14,7 +14,7 @@ import {
   readSession,
   verifyAdmin,
 } from "./auth.mjs";
-import { buildIcs } from "./calendar.mjs";
+import { buildFeed, buildIcs } from "./calendar.mjs";
 import {
   anyImage,
   categories,
@@ -220,7 +220,8 @@ export async function start(options = {}) {
       const categoryRows = categories(db);
       const filters = filtersFrom(url, categoryRows, now);
       const events = publicEvents(db, filters);
-      send(res, 200, renderHome({ filters, categories: categoryRows, events, now }));
+      const origin = baseUrl || `${secure ? "https" : "http"}://${req.headers.host}`;
+      send(res, 200, renderHome({ filters, categories: categoryRows, events, now, origin }));
       return;
     }
 
@@ -233,6 +234,35 @@ export async function start(options = {}) {
       }
       const origin = baseUrl || `${secure ? "https" : "http"}://${req.headers.host}`;
       send(res, 200, renderEvent(event, `${origin}/wydarzenia/${event.slug}`, Date.now()));
+      return;
+    }
+
+    if (method === "GET" && path === "/calendar.ics") {
+      const origin = baseUrl || `${secure ? "https" : "http"}://${req.headers.host}`;
+      const feedEvents = publicEvents(db, {
+        rangeStart: new Date().toISOString(),
+        rangeEnd: FAR_FUTURE,
+        categories: [],
+      });
+      send(res, 200, buildFeed(feedEvents, origin), {
+        "content-type": "text/calendar; charset=utf-8",
+        "content-disposition": 'attachment; filename="wtk-events.ics"',
+      });
+      return;
+    }
+
+    const icalPage = /^\/wydarzenia\/([a-z0-9-]{1,100})\/ical$/.exec(path);
+    if (method === "GET" && icalPage) {
+      const event = publishedBySlug(db, icalPage[1]);
+      if (!event) {
+        send(res, 404, "Event not found.\n", { "content-type": "text/plain; charset=utf-8" });
+        return;
+      }
+      const origin = baseUrl || `${secure ? "https" : "http"}://${req.headers.host}`;
+      send(res, 200, buildIcs(event, `${origin}/wydarzenia/${event.slug}`), {
+        "content-type": "text/calendar; charset=utf-8",
+        "content-disposition": `inline; filename="${event.slug}.ics"`,
+      });
       return;
     }
 
