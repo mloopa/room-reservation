@@ -1,9 +1,10 @@
 import { bookingConfig } from "@/lib/booking-config";
 import { copy, occupiedLabel, type Locale } from "@/lib/i18n";
-import { dayBlocks } from "@/lib/schedule";
+import type { PublicReservation } from "@/lib/booking";
+import { dayBlocks, type BusyBlock } from "@/lib/schedule";
 import { formatMinutes, weekDays } from "@/lib/time";
 
-type Reservation = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
+type Reservation = PublicReservation;
 
 export function DayAgenda({
   locale = "pl",
@@ -11,16 +12,20 @@ export function DayAgenda({
   today,
   selectedDate,
   reservations,
+  canBook,
   onSelectDate,
   onPick,
+  onOpen,
 }: {
   locale?: Locale;
   monday: string;
   today: string;
   selectedDate: string;
   reservations: Reservation[];
+  canBook: boolean;
   onSelectDate: (iso: string) => void;
   onPick: (date: string, start: string, end: string) => void;
+  onOpen: (block: BusyBlock<Reservation>) => void;
 }) {
   const text = copy(locale);
   const days = weekDays(monday, today, locale);
@@ -29,7 +34,7 @@ export function DayAgenda({
 
   return (
     <div className="md:hidden">
-      <div className="day-strip sticky top-0 z-20 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-white px-4 py-2" role="tablist" aria-label={text.weekdays}>
+      <div className="day-strip sticky top-0 z-20 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-[var(--surface)] px-4 py-2" role="tablist" aria-label={text.weekdays}>
         {days.map((day) => {
           const selectedDay = day.iso === selected?.iso;
           return (
@@ -60,11 +65,31 @@ export function DayAgenda({
               if (block.kind === "busy") {
                 const label = occupiedLabel(locale, block.displayName, block.purpose);
                 return (
-                  <li key={`${block.startLabel}-busy`} className="occupied-block flex flex-col gap-0.5 rounded-md px-3 py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-base font-medium">{label}</span>
-                      <span className="shrink-0 text-sm">{range}</span>
-                    </div>
+                  <li key={`${block.startLabel}-busy`}>
+                    <button
+                      type="button"
+                      className={`occupied-block flex w-full flex-col gap-0.5 rounded-md px-3 py-3 ${block.priority ? "priority" : ""}`}
+                      onClick={() => onOpen(block)}
+                    >
+                      <span className="flex w-full items-baseline justify-between gap-3">
+                        <span className="flex items-start gap-2 text-base font-medium">
+                          {block.conflict ? (
+                            <span className="alert-mark mt-0.5" role="img" aria-label={text.conflictMark}>!</span>
+                          ) : null}
+                          <span>{label}</span>
+                        </span>
+                        <span className="shrink-0 text-sm">{range}</span>
+                      </span>
+                      {block.priority ? <span className="text-sm">{text.priorityMark}</span> : null}
+                    </button>
+                  </li>
+                );
+              }
+              if (!canBook) {
+                return (
+                  <li key={`${block.startLabel}-free`} className="free-slot flex items-center justify-between rounded-md px-3 py-3">
+                    <span className="text-base">{range}</span>
+                    <span className="text-sm font-medium">{text.free}</span>
                   </li>
                 );
               }

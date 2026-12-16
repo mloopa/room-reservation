@@ -3,15 +3,10 @@ import { bookingConfig } from "@/lib/booking-config";
 import type { Locale } from "@/lib/i18n";
 import { logError } from "@/lib/log";
 
-export type ConfirmationMessage = {
+export type LoginMessage = {
   to: string;
-  roomName: string;
-  dateLabel: string;
-  timeLabel: string;
-  displayName: string;
-  purpose: string;
   locale: Locale;
-  confirmUrl: string;
+  loginUrl: string;
 };
 
 export type AdminNotice = {
@@ -22,6 +17,20 @@ export type AdminNotice = {
   purpose: string;
   email: string;
   phone: string;
+  repeatUntil?: string;
+  count?: number;
+  priority?: boolean;
+};
+
+export type DisplacedNotice = {
+  to: string;
+  roomName: string;
+  dateLabel: string;
+  timeLabel: string;
+  displayName: string;
+  purpose: string;
+  byName: string;
+  byPurpose: string;
 };
 
 export class MailDeliveryError extends Error {
@@ -35,54 +44,56 @@ function oneLine(value: string): string {
   return value.replace(/[\r\n]+/g, " ").slice(0, 200);
 }
 
-export function confirmationBody(message: ConfirmationMessage): { subject: string; text: string } {
-  const roomName = oneLine(message.roomName);
-  const dateLabel = oneLine(message.dateLabel);
-  const timeLabel = oneLine(message.timeLabel);
-  const displayName = oneLine(message.displayName);
-  const purpose = oneLine(message.purpose);
+export function loginBody(message: LoginMessage): { subject: string; text: string } {
   if (message.locale === "en") {
-    const subject = `Confirm the room booking — ${roomName}`;
-    const text = [
-      "Hello,",
-      "",
-      "Room booking request at the Faculty of Space Technologies, AGH:",
-      "",
-      `Room: ${roomName}`,
-      `Date: ${dateLabel}`,
-      `Time: ${timeLabel}`,
-      `Name: ${displayName}`,
-      `Description: ${purpose}`,
-      "",
-      `Confirm the booking (one-time link, valid for ${bookingConfig.tokenTtlMinutes} minutes):`,
-      message.confirmUrl,
-      "",
-      "Opening the link does not save the booking. On the page, press “Confirm booking”.",
-      "",
-      "If you did not ask for this, ignore this message.",
-    ].join("\n");
-    return { subject, text };
+    return {
+      subject: "Sign in to room booking — Faculty of Space Technologies",
+      text: [
+        "Hello,",
+        "",
+        `Sign in to room booking (one-time link, valid for ${bookingConfig.tokenTtlMinutes} minutes):`,
+        message.loginUrl,
+        "",
+        "Opening the link does not sign you in. On the page, press “Sign in”.",
+        "",
+        "If you did not ask for this, ignore this message.",
+      ].join("\n"),
+    };
   }
-  const subject = `Potwierdź rezerwację sali — ${roomName}`;
-  const text = [
-    "Dzień dobry,",
-    "",
-    "Prośba o rezerwację sali na Wydziale Technologii Kosmicznych AGH:",
-    "",
-    `Sala: ${roomName}`,
-    `Data: ${dateLabel}`,
-    `Godziny: ${timeLabel}`,
-    `Rezerwuje: ${displayName}`,
-    `Opis: ${purpose}`,
-    "",
-    `Potwierdź rezerwację (link jednorazowy, ważny ${bookingConfig.tokenTtlMinutes} minut):`,
-    message.confirmUrl,
-    "",
-    "Samo otwarcie linku nie zapisuje rezerwacji. Na stronie naciśnij „Potwierdź rezerwację”.",
-    "",
-    "Jeśli to nie Twoja prośba, zignoruj tę wiadomość.",
-  ].join("\n");
-  return { subject, text };
+  return {
+    subject: "Logowanie do rezerwacji sali — Wydział Technologii Kosmicznych",
+    text: [
+      "Dzień dobry,",
+      "",
+      `Zaloguj się do rezerwacji sali (link jednorazowy, ważny ${bookingConfig.tokenTtlMinutes} minut):`,
+      message.loginUrl,
+      "",
+      "Samo otwarcie linku nie loguje. Na stronie naciśnij „Zaloguj”.",
+      "",
+      "Jeśli to nie Twoja prośba, zignoruj tę wiadomość.",
+    ].join("\n"),
+  };
+}
+
+export function displacedBody(notice: DisplacedNotice): { subject: string; text: string } {
+  const roomName = oneLine(notice.roomName);
+  return {
+    subject: `Twoja rezerwacja ustąpiła rezerwacji priorytetowej — ${roomName}`,
+    text: [
+      "Dzień dobry,",
+      "",
+      "Władze Wydziału zarezerwowały salę w trybie priorytetowym. Twoja rezerwacja nie zajmuje już tego terminu:",
+      "",
+      `Sala: ${roomName}`,
+      `Data: ${oneLine(notice.dateLabel)}`,
+      `Godziny: ${oneLine(notice.timeLabel)}`,
+      `Twoja rezerwacja: ${oneLine(notice.displayName)} — ${oneLine(notice.purpose)}`,
+      `Rezerwacja priorytetowa: ${oneLine(notice.byName)} — ${oneLine(notice.byPurpose)}`,
+      "",
+      "W kalendarzu jest oznaczona wykrzyknikiem. Zaloguj się i przenieś ją na wolny termin albo ją odwołaj.",
+      "Jeśli rezerwacja priorytetowa zostanie odwołana, Twoja wróci automatycznie.",
+    ].join("\n"),
+  };
 }
 
 export function adminNoticeAddress(): string {
@@ -102,18 +113,30 @@ export function adminNoticeBody(notice: AdminNotice): { subject: string; text: s
     `Opis: ${oneLine(notice.purpose)}`,
     `E-mail: ${oneLine(notice.email)}`,
     `Telefon: ${oneLine(notice.phone)}`,
+    ...(notice.priority ? ["Tryb: priorytetowy (Władze Wydziału)"] : []),
+    ...(notice.repeatUntil ? [`Rezerwacja stała: co tydzień do ${oneLine(notice.repeatUntil)}, terminów: ${notice.count ?? 0}`] : []),
     "",
     "W kalendarzu widać imię, nazwisko i opis. Telefonu i adresu e-mail nie widać.",
   ].join("\n");
   return { subject, text };
 }
 
-export async function sendConfirmationEmail(message: ConfirmationMessage): Promise<void> {
-  const { subject, text } = confirmationBody(message);
+export async function sendLoginEmail(message: LoginMessage): Promise<void> {
+  const { subject, text } = loginBody(message);
+  await deliverOrThrow(message.to, subject, text);
+}
+
+export async function sendDisplacedNotice(notice: DisplacedNotice): Promise<void> {
+  const { subject, text } = displacedBody(notice);
+  await deliverOrThrow(notice.to, subject, text);
+  const admin = adminNoticeAddress();
+  if (admin && admin !== notice.to) await deliverOrThrow(admin, subject, text);
+}
+
+async function deliverOrThrow(to: string, subject: string, text: string): Promise<void> {
   try {
-    await deliver(message.to, subject, text);
+    await deliver(to, subject, text);
   } catch (error) {
-    if (!(error instanceof MailDeliveryError)) logError("confirmation email failed");
     throw error instanceof MailDeliveryError ? error : new MailDeliveryError();
   }
 }

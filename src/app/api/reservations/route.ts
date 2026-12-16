@@ -1,21 +1,21 @@
-import { requestReservation } from "@/lib/booking";
+import { createReservation } from "@/lib/booking";
 import { asLocale } from "@/lib/i18n";
-import { asRecord, asString, clientIp, json, readJson, rejectCrossSite } from "@/lib/http";
+import { asRecord, asString, json, readJson, rejectCrossSite } from "@/lib/http";
 import { messages } from "@/lib/messages";
+import { currentViewer } from "@/lib/viewer";
 
 export async function POST(request: Request) {
   const blocked = rejectCrossSite(request);
   if (blocked) return blocked;
-  let body: unknown;
+  let record: Record<string, unknown> | null;
   try {
-    body = await readJson(request);
+    record = asRecord(await readJson(request));
   } catch {
     return json({ ok: false, message: messages.badRequest }, 400);
   }
-  const record = asRecord(body);
   if (!record) return json({ ok: false, message: messages.badRequest }, 400);
   try {
-    const result = await requestReservation(
+    const result = await createReservation(
       {
         roomId: asString(record.roomId),
         date: asString(record.date),
@@ -23,15 +23,15 @@ export async function POST(request: Request) {
         end: asString(record.end),
         displayName: asString(record.displayName),
         purpose: asString(record.purpose),
-        email: asString(record.email),
         phone: asString(record.phone),
+        repeatUntil: asString(record.repeatUntil) || undefined,
+        priority: record.priority === true,
+        skipConflicts: record.skipConflicts === true,
       },
-      { ip: clientIp(request), locale: asLocale(asString(record.locale)) },
+      await currentViewer(),
+      { locale: asLocale(asString(record.locale)) },
     );
-    if (!result.ok) {
-      return json({ ok: false, field: result.field, message: result.message }, result.status);
-    }
-    return json({ ok: true, message: result.message });
+    return json(result, result.ok ? 200 : result.status);
   } catch {
     return json({ ok: false, message: messages.sendFailed }, 500);
   }

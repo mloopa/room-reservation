@@ -9,53 +9,64 @@ type BlockTime = {
   endMinutes: number;
 };
 
-export type CalendarBlock =
-  | (BlockTime & { kind: "free" })
-  | (BlockTime & { kind: "busy"; displayName: string; purpose: string });
+export type Span = {
+  startsAt: string;
+  endsAt: string;
+  displayName?: string;
+  purpose?: string;
+  conflict?: boolean;
+  priority?: boolean;
+};
 
-type Span = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
+export type BusyBlock<T extends Span = Span> = BlockTime & {
+  kind: "busy";
+  displayName: string;
+  purpose: string;
+  priority: boolean;
+  conflict: boolean;
+  items: T[];
+};
 
-type BusySpan = { startMinutes: number; endMinutes: number; displayName: string; purpose: string };
+export type CalendarBlock<T extends Span = Span> = (BlockTime & { kind: "free" }) | BusyBlock<T>;
 
-export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
+type Busy<T> = { startMinutes: number; endMinutes: number; items: T[] };
+
+/**
+ * Bloki jednego dnia. Nakładające się rezerwacje (rezerwacja priorytetowa i ta, która jej ustąpiła)
+ * tworzą jeden blok z konfliktem. Rezerwacje stykające się końcami zostają osobnymi blokami.
+ */
+export function dayBlocks<T extends Span>(iso: string, reservations: T[]): CalendarBlock<T>[] {
   const zone = bookingConfig.timeZone;
   const busy = reservations
     .map((reservation) => {
       const start = DateTime.fromISO(reservation.startsAt).setZone(zone);
       const end = DateTime.fromISO(reservation.endsAt).setZone(zone);
       if (!start.isValid || !end.isValid || start.toISODate() !== iso) return null;
-      const startMinutes = Math.max(
-        bookingConfig.dayStartMinutes,
-        start.hour * 60 + start.minute,
-      );
+      const startMinutes = Math.max(bookingConfig.dayStartMinutes, start.hour * 60 + start.minute);
       const endMinutes = Math.min(bookingConfig.dayEndMinutes, end.hour * 60 + end.minute);
       if (endMinutes <= startMinutes) return null;
-      return {
-        startMinutes,
-        endMinutes,
-        displayName: reservation.displayName?.trim() ?? "",
-        purpose: reservation.purpose?.trim() ?? "",
-      };
+      return { startMinutes, endMinutes, items: [reservation] };
     })
-    .filter((item): item is BusySpan => item !== null)
+    .filter((item): item is Busy<T> => item !== null)
     .sort((a, b) => a.startMinutes - b.startMinutes);
 
-  const merged: BusySpan[] = [];
+  const merged: Busy<T>[] = [];
   for (const item of busy) {
     const last = merged[merged.length - 1];
     if (last && item.startMinutes < last.endMinutes) {
       last.endMinutes = Math.max(last.endMinutes, item.endMinutes);
+      last.items.push(...item.items);
     } else {
-      merged.push({ ...item });
+      merged.push({ ...item, items: [...item.items] });
     }
   }
 
-  const blocks: CalendarBlock[] = [];
+  const blocks: CalendarBlock<T>[] = [];
   let cursor = bookingConfig.dayStartMinutes;
   const pushFreeUntil = (limit: number) => {
     while (cursor < limit) {
       const next = Math.min(cursor + bookingConfig.slotMinutes, limit);
-      blocks.push(block("free", cursor, next));
+      blocks.push({ kind: "free", ...times(cursor, next) });
       cursor = next;
     }
   };
@@ -63,7 +74,17 @@ export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
   for (const item of merged) {
     pushFreeUntil(item.startMinutes);
     if (item.endMinutes > cursor) {
-      blocks.push(block("busy", cursor, item.endMinutes, item.displayName, item.purpose));
+      const holders = item.items.filter((entry) => !entry.conflict);
+      const lead = holders[0] ?? item.items[0];
+      blocks.push({
+        kind: "busy",
+        ...times(cursor, item.endMinutes),
+        displayName: lead.displayName?.trim() ?? "",
+        purpose: lead.purpose?.trim() ?? "",
+        priority: item.items.some((entry) => entry.priority),
+        conflict: item.items.some((entry) => entry.conflict),
+        items: item.items,
+      });
       cursor = item.endMinutes;
     }
   }
@@ -71,19 +92,11 @@ export function dayBlocks(iso: string, reservations: Span[]): CalendarBlock[] {
   return blocks;
 }
 
-function block(
-  kind: "free" | "busy",
-  startMinutes: number,
-  endMinutes: number,
-  displayName = "",
-  purpose = "",
-): CalendarBlock {
-  const time = {
+function times(startMinutes: number, endMinutes: number): BlockTime {
+  return {
     startMinutes,
     endMinutes,
     startLabel: formatMinutes(startMinutes),
     endLabel: formatMinutes(endMinutes),
   };
-  if (kind === "busy") return { kind, ...time, displayName, purpose };
-  return { kind, ...time };
 }

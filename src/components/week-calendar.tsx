@@ -1,9 +1,10 @@
 import { bookingConfig } from "@/lib/booking-config";
 import { copy, occupiedLabel, type Locale } from "@/lib/i18n";
-import { dayBlocks } from "@/lib/schedule";
+import type { PublicReservation } from "@/lib/booking";
+import { dayBlocks, type BusyBlock } from "@/lib/schedule";
 import { formatMinutes, weekDays, type WeekDay } from "@/lib/time";
 
-type Reservation = { startsAt: string; endsAt: string; displayName?: string; purpose?: string };
+type Reservation = PublicReservation;
 
 const SLOT_PX = 52;
 
@@ -12,13 +13,17 @@ export function WeekCalendar({
   monday,
   today,
   reservations,
+  canBook,
   onPick,
+  onOpen,
 }: {
   locale?: Locale;
   monday: string;
   today: string;
   reservations: Reservation[];
+  canBook: boolean;
   onPick: (date: string, start: string, end: string) => void;
+  onOpen: (block: BusyBlock<Reservation>) => void;
 }) {
   const text = copy(locale);
   const days = weekDays(monday, today, locale);
@@ -65,7 +70,9 @@ export function WeekCalendar({
                 height={height}
                 locale={locale}
                 reservations={reservations}
+                canBook={canBook}
                 onPick={onPick}
+                onOpen={onOpen}
               />
             ))}
           </div>
@@ -94,19 +101,23 @@ function DayColumn({
   day,
   height,
   reservations,
+  canBook,
   onPick,
+  onOpen,
 }: {
   locale: Locale;
   day: WeekDay;
   height: number;
   reservations: Reservation[];
+  canBook: boolean;
   onPick: (date: string, start: string, end: string) => void;
+  onOpen: (block: BusyBlock<Reservation>) => void;
 }) {
   const text = copy(locale);
   const blocks = dayBlocks(day.iso, reservations);
   return (
     <div
-      className={`relative border-l border-[var(--line)] ${day.isToday ? "bg-[var(--today)]" : "bg-white"}`}
+      className={`relative border-l border-[var(--line)] ${day.isToday ? "bg-[var(--today)]" : "bg-[var(--surface)]"}`}
       style={{ height }}
     >
       <div className="hour-lines pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -116,17 +127,34 @@ function DayColumn({
         const range = `${block.startLabel}–${block.endLabel}`;
         if (block.kind === "busy") {
           const label = occupiedLabel(locale, block.displayName, block.purpose);
+          const flags = [block.conflict ? text.conflictMark : "", block.priority ? text.priorityMark : ""].filter(Boolean).join(", ");
+          return (
+            <button
+              key={`${block.startLabel}-busy`}
+              type="button"
+              aria-label={`${flags ? `${flags}. ` : ""}${label}, ${day.long} ${day.num}, ${range}`}
+              title={`${block.conflict ? "! " : ""}${label} · ${range}`}
+              className={`occupied-block absolute inset-x-1 z-[1] flex flex-col justify-center gap-0.5 overflow-hidden px-1 ${block.priority ? "priority" : ""}`}
+              style={{ top, height: Math.max(blockHeight - 2, 20) }}
+              onClick={() => onOpen(block)}
+            >
+              <span className="flex items-start gap-1 text-[11px] font-medium leading-[13px]">
+                {block.conflict ? <span className="alert-mark" aria-hidden="true">!</span> : null}
+                <span>{label}</span>
+              </span>
+              {blockHeight >= 140 ? <span className="text-[11px] leading-[13px]">{range}</span> : null}
+            </button>
+          );
+        }
+        if (!canBook) {
           return (
             <div
-              key={`${block.startLabel}-busy`}
-              role="group"
-              aria-label={`${label}, ${day.long} ${day.num}, ${range}`}
-              title={`${label} · ${range}`}
-              className="occupied-block absolute inset-x-1 z-[1] flex flex-col justify-center gap-0.5 overflow-hidden px-1"
-              style={{ top, height: Math.max(blockHeight - 2, 20) }}
+              key={`${block.startLabel}-free`}
+              className="free-slot absolute inset-x-0 z-[1] flex items-center justify-center text-sm"
+              style={{ top, height: blockHeight }}
             >
-              <span className="text-[11px] font-medium leading-[13px]">{label}</span>
-              {blockHeight >= 140 ? <span className="text-[11px] leading-[13px]">{range}</span> : null}
+              <span className="sr-only">{`${text.free}, ${day.long} ${day.num}, ${range}`}</span>
+              <span aria-hidden="true">{text.free}</span>
             </div>
           );
         }

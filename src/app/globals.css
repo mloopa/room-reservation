@@ -88,11 +88,26 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
   --quiet: #4b5563;
-  --line: #e2e2e2;
+  --line: #d9dde3;
   --navy: #1e3a5f;
-  --today: #f4f7fb;
+  --today: #eef3fa;
   --danger: #8a2b2b;
   --ink: #1f2328;
+  --page: #f6f7f9;
+  --surface: #ffffff;
+  --free-bg: #dff3e5;
+  --free-bg-hover: #c4e9cf;
+  --free-ink: #14532d;
+  --free-line: #a9dbb8;
+  --busy-bg: #f9b770;
+  --busy-ink: #3d1d04;
+  --busy-line: #d9822b;
+  --priority-line: #1e3a5f;
+  --alert-bg: #b42318;
+  --alert-ink: #ffffff;
+  --outside-bg: #f1f0ec;
+  --outside-ink: #3e4650;
+  --outside-stripe: rgba(31, 35, 40, 0.06);
 }
 
 .dark {
@@ -102,8 +117,8 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  --primary: #4f7fc4;
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -113,7 +128,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: #8fb4ff;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -127,6 +142,28 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --quiet: #a3adba;
+  --line: #333b46;
+  --navy: #8fb4ff;
+  --today: #1b2533;
+  --danger: #ff8a80;
+  --ink: #e7ecf2;
+  --page: #0f1318;
+  --surface: #171c23;
+  --free-bg: #143823;
+  --free-bg-hover: #1c4d31;
+  --free-ink: #c3eccf;
+  --free-line: #24613d;
+  --busy-bg: #8a4310;
+  --busy-ink: #fff0e0;
+  --busy-line: #c46a24;
+  --priority-line: #8fb4ff;
+  --alert-bg: #ff5a4a;
+  --alert-ink: #1a0503;
+  --outside-bg: #1d2128;
+  --outside-ink: #a3adba;
+  --outside-stripe: rgba(255, 255, 255, 0.05);
+  color-scheme: dark;
 }
 
 @layer base {
@@ -143,7 +180,7 @@
     font-size: 16px;
     line-height: 1.45;
     color: var(--ink);
-    background: #fff;
+    background: var(--page);
   }
   :focus-visible {
     outline: 2px solid var(--navy);
@@ -156,7 +193,7 @@
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   padding: 0.5rem 0.75rem;
   font-size: 1rem;
@@ -164,31 +201,65 @@
 }
 
 .free-slot {
-  color: var(--quiet);
-  background: transparent;
+  color: var(--free-ink);
+  background: var(--free-bg);
+  border-bottom: 1px solid var(--free-line);
 }
 
-.free-slot:hover,
-.free-slot:focus-visible {
-  background: var(--today);
-  color: var(--ink);
+button.free-slot:hover,
+button.free-slot:focus-visible {
+  background: var(--free-bg-hover);
 }
 
 .occupied-block {
-  background: #eceff1;
-  color: var(--ink);
-  border: 1px solid #c5c9ce;
+  background: var(--busy-bg);
+  color: var(--busy-ink);
+  border: 1px solid var(--busy-line);
+  border-radius: 4px;
+  text-align: left;
+}
+
+.occupied-block.priority {
+  border-left: 4px solid var(--priority-line);
+}
+
+button.occupied-block:hover,
+button.occupied-block:focus-visible {
+  filter: brightness(0.95);
+}
+
+.alert-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: var(--alert-bg);
+  color: var(--alert-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.swatch {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 3px;
+  vertical-align: -0.15rem;
 }
 
 .outside-cell {
-  background-color: #f6f5f2;
-  color: #3e4650;
+  background-color: var(--outside-bg);
+  color: var(--outside-ink);
   background-image: repeating-linear-gradient(
     -45deg,
     transparent,
     transparent 5px,
-    rgba(31, 35, 40, 0.06) 5px,
-    rgba(31, 35, 40, 0.06) 6px
+    var(--outside-stripe) 5px,
+    var(--outside-stripe) 6px
   );
 }
 
@@ -205,7 +276,8 @@
   justify-content: center;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
+  color: var(--ink);
   padding: 0.25rem 0.5rem;
 }
 

@@ -15,7 +15,17 @@ const WEEKDAYS = {
   },
 } as const;
 
-export type FieldName = "roomId" | "date" | "start" | "end" | "displayName" | "purpose" | "email" | "phone" | "form";
+export type FieldName =
+  | "roomId"
+  | "date"
+  | "start"
+  | "end"
+  | "displayName"
+  | "purpose"
+  | "email"
+  | "phone"
+  | "repeatUntil"
+  | "form";
 
 export type SlotError = { ok: false; field: FieldName; message: string };
 export type SlotOk = { ok: true; start: DateTime; end: DateTime };

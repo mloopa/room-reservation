@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ blad?: string }>;
+  searchParams: Promise<{ blad?: string; ok?: string }>;
 }) {
   return (
     <Suspense fallback={<p className="px-4 py-6 text-base">Loading…</p>}>

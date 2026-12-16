@@ -3,16 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BookingDialog, type BookingSeed } from "@/components/booking-dialog";
+import { BookingDialog, type BookingContext, type BookingSeed } from "@/components/booking-dialog";
 import { DayAgenda } from "@/components/day-agenda";
+import { LoginDialog } from "@/components/login-dialog";
+import { ReservationDialog } from "@/components/reservation-dialog";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { WeekCalendar } from "@/components/week-calendar";
+import type { Viewer } from "@/lib/access";
+import type { PublicReservation } from "@/lib/booking";
 import { copy, type Locale } from "@/lib/i18n";
+import { semesterEndIso } from "@/lib/semester";
 import { addDaysIso, mondayIso, warsawTodayIso, weekDays, weekRangeLabel } from "@/lib/time";
 
 type Room = { id: string; name: string };
-type Reservation = { roomId: string; startsAt: string; endsAt: string; displayName: string; purpose: string };
+type Reservation = PublicReservation;
+type Me = { viewer: Viewer | null; contact?: { displayName: string; phone: string }; semesterEnd: string };
 
 export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
   const text = copy(locale);
@@ -28,13 +34,37 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
   const [refreshing, setRefreshing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [seed, setSeed] = useState<BookingSeed | null>(null);
+  const [opened, setOpened] = useState<Reservation[] | null>(null);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
   const refreshOnly = useRef(false);
   const dialogOpen = useRef(false);
   const [formSession, setFormSession] = useState(0);
+  const viewer = me?.viewer ?? null;
 
   useEffect(() => {
-    dialogOpen.current = seed !== null;
-  }, [seed]);
+    dialogOpen.current = seed !== null || opened !== null || loginOpen;
+  }, [seed, opened, loginOpen]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/me", { cache: "no-store" });
+        if (!response.ok) throw new Error("me");
+        const body = (await response.json()) as Me;
+        if (!cancelled) setMe(body);
+      } catch {
+        if (!cancelled) setMe({ viewer: null, semesterEnd: semesterEndIso(warsawTodayIso()) });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const latest = new Map(reservations.map((item) => [item.id, item]));
+  const openedItems = opened ? opened.map((item) => latest.get(item.id) ?? item) : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -127,8 +157,13 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
   }
 
   function openBlank() {
+    if (!viewer) {
+      setLoginOpen(true);
+      return;
+    }
     setFormSession((value) => value + 1);
     setSeed({
+      mode: "create",
       roomId,
       date: selectedInWeek ? selectedDate : today,
       start: "",
@@ -136,14 +171,69 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
     });
   }
 
+  function pick(date: string, start: string, end: string) {
+    if (!viewer) return;
+    setFormSession((value) => value + 1);
+    setSeed({ mode: "create", roomId, date, start, end });
+  }
+
+  function edit(item: Reservation) {
+    const start = new Date(item.startsAt);
+    const end = new Date(item.endsAt);
+    const clock = (value: Date) =>
+      value.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Warsaw" });
+    const date = start.toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
+    setOpened(null);
+    setFormSession((value) => value + 1);
+    setSeed({
+      mode: "edit",
+      id: item.id,
+      roomId: item.roomId,
+      date,
+      start: clock(start),
+      end: clock(end),
+      displayName: item.displayName,
+      purpose: item.purpose,
+    });
+  }
+
+  function reload() {
+    refreshOnly.current = true;
+    setReloadKey((value) => value + 1);
+  }
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    setMe((current) => (current ? { ...current, viewer: null, contact: undefined } : current));
+    reload();
+  }
+
+  const context: BookingContext = {
+    priority: Boolean(viewer?.priority),
+    semesterEnd: me?.semesterEnd ?? semesterEndIso(today),
+    displayName: me?.contact?.displayName || storedContact().displayName,
+    phone: me?.contact?.phone || storedContact().phone,
+  };
+
   return (
-    <div className="min-h-full bg-white">
+    <div className="min-h-full">
       <SiteHeader
         locale={locale}
         action={
-          <Button type="button" className="h-11 w-full text-base sm:w-auto" onClick={openBlank} disabled={!roomId}>
-            {text.book}
-          </Button>
+          viewer ? (
+            <>
+              <Button type="button" variant="outline" className="h-11 text-base" onClick={() => void logout()}>
+                {text.logout}
+              </Button>
+              <Button type="button" className="h-11 text-base" onClick={openBlank} disabled={!roomId}>
+                {text.book}
+              </Button>
+            </>
+          ) : me ? (
+            <Button type="button" className="h-11 text-base" onClick={() => setLoginOpen(true)}>
+              {text.signIn}
+            </Button>
+          ) : null
         }
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-4">
@@ -183,10 +273,22 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
           </div>
         </form>
         <p className="text-base">{text.range}: {weekRangeLabel(weekMonday, locale)}</p>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={text.legend}>
-          <li>{text.freeLegend}</li>
-          <li>{text.busyLegend}</li>
-          <li>{text.outsideLegend}</li>
+        <p className="text-sm text-[var(--quiet)]">
+          {viewer ? (
+            <>
+              {text.signedInAs} <span className="font-medium text-[var(--ink)]">{viewer.admin && viewer.email === "administrator" ? text.adminSession : viewer.email}</span>
+              {viewer.priority ? ` · ${text.priorityMark}` : ""} · {text.deadlineHint}
+            </>
+          ) : (
+            text.viewOnly
+          )}
+        </p>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label={text.legend}>
+          <li className="flex items-center gap-2"><span className="swatch free-slot" aria-hidden="true" />{text.freeLegend}</li>
+          <li className="flex items-center gap-2"><span className="swatch occupied-block" aria-hidden="true" />{text.busyLegend}</li>
+          <li className="flex items-center gap-2"><span className="alert-mark" aria-hidden="true">!</span>{text.conflictLegend}</li>
+          <li className="flex items-center gap-2"><span className="swatch occupied-block priority" aria-hidden="true" />{text.priorityLegend}</li>
+          <li className="flex items-center gap-2"><span className="swatch outside-cell border border-[var(--line)]" aria-hidden="true" />{text.outsideLegend}</li>
         </ul>
         <section aria-label={text.calendar} aria-busy={status === "loading" || refreshing}>
           {roomsError ? (
@@ -206,10 +308,9 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
                 monday={weekMonday}
                 today={today}
                 reservations={reservations}
-                onPick={(date, start, end) => {
-                  setFormSession((value) => value + 1);
-                  setSeed({ roomId, date, start, end });
-                }}
+                canBook={Boolean(viewer)}
+                onPick={pick}
+                onOpen={(block) => setOpened(block.items)}
               />
               <DayAgenda
                 locale={locale}
@@ -217,12 +318,13 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
                 today={today}
                 selectedDate={selectedInWeek ? selectedDate : weekMonday}
                 reservations={reservations}
+                canBook={Boolean(viewer)}
                 onSelectDate={setSelectedDate}
                 onPick={(date, start, end) => {
                   setSelectedDate(date);
-                  setFormSession((value) => value + 1);
-                  setSeed({ roomId, date, start, end });
+                  pick(date, start, end);
                 }}
+                onOpen={(block) => setOpened(block.items)}
               />
             </div>
           )}
@@ -237,8 +339,18 @@ export function ReservationApp({ locale = "pl" }: { locale?: Locale }) {
         seed={seed}
         locale={locale}
         rooms={rooms}
+        context={context}
         onClose={() => setSeed(null)}
+        onSaved={reload}
       />
+      <ReservationDialog
+        locale={locale}
+        items={openedItems}
+        onClose={() => setOpened(null)}
+        onEdit={edit}
+        onChanged={reload}
+      />
+      <LoginDialog locale={locale} open={loginOpen} onClose={() => setLoginOpen(false)} />
     </div>
   );
 }
@@ -250,4 +362,17 @@ function StatusMessage({ message, retry, onRetry }: { message: string; retry: st
       <Button type="button" variant="outline" className="h-11 text-base" onClick={onRetry}>{retry}</Button>
     </div>
   );
+}
+
+function storedContact(): { displayName: string; phone: string } {
+  if (typeof window === "undefined") return { displayName: "", phone: "" };
+  try {
+    const saved = JSON.parse(localStorage.getItem("booking-contact") ?? "{}") as { displayName?: unknown; phone?: unknown };
+    return {
+      displayName: typeof saved.displayName === "string" ? saved.displayName : "",
+      phone: typeof saved.phone === "string" ? saved.phone : "",
+    };
+  } catch {
+    return { displayName: "", phone: "" };
+  }
 }

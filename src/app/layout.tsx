@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,8 +15,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pl" className="h-full">
-      <body className="min-h-full bg-white text-base text-[var(--ink)] antialiased">{children}</body>
+    <html lang="pl" className="h-full" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-full text-base antialiased">{children}</body>
     </html>
   );
 }

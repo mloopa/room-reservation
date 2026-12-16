@@ -4,6 +4,7 @@ import { bookingConfig } from "@/lib/booking-config";
 import { cleanupExpired, publicReservations, roomIsActive } from "@/lib/booking";
 import { json } from "@/lib/http";
 import { messages } from "@/lib/messages";
+import { currentViewer } from "@/lib/viewer";
 
 export async function GET(request: Request) {
   await connection();
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
     const fromIso = fromDay.toUTC().toISO();
     const toIso = toDay.toUTC().toISO();
     if (!fromIso || !toIso) return json({ ok: false, message: messages.loadError }, 400);
-    const reservations = await publicReservations(roomId, fromIso, toIso);
+    const reservations = await publicReservations(roomId, fromIso, toIso, await currentViewer());
     return json({ roomId, reservations });
   } catch {
     return json({ ok: false, message: messages.loadError }, 500);

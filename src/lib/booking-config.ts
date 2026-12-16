@@ -14,4 +14,6 @@ export const bookingConfig = {
   rateLimitPerIp: 20,
   allowedEmailDomain: "agh.edu.pl",
   maxAvailabilityDays: 31,
+  maxSeriesWeeks: 30,
+  semester: { winterEnd: "01-31", summerEnd: "06-30" },
 } as const;
